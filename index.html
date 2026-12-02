@@ -5809,6 +5809,66 @@ if(typeof friendsHtml==='function'){const _frSOC=friendsHtml;friendsHtml=functio
   const ent=Object.entries(S.pf).filter(([n,r])=>r.friend||r.f>=4).sort((a,b)=>b[1].f-a[1].f);if(!ent.length)return base;
   return base+`<p class="label" style="margin-top:.8em">Player friends</p>`+ent.map(([n,r])=>`<div class="mission ${r.friend?'done':''}"><b>${esc(n)}</b> ${'♥'.repeat(Math.round(r.f/20))||'♡'}<span style="flex-basis:100%;margin:0;text-transform:none;letter-spacing:0">${on.has(n)?'● Online now':'Offline'} · ${esc(socLvl(r))}</span></div>`).join('')}}
 
+
+/* ================= v53: change your penguin's name from Settings ================= */
+const _openSettingsRN=openSettings;openSettings=function(){_openSettingsRN();const first=$('mBody').querySelector('.item');if(!first)return;
+  first.insertAdjacentHTML('afterend',`<div class="item" id="rnRow"><div style="flex:1"><label for="rnIn"><b>Penguin name</b></label><small>Shown above your head and to other players.</small>
+    <input type="text" id="rnIn" maxlength="14" autocomplete="off" value="${esc(S.name||'')}" style="width:100%;margin-top:.4em;font:800 1em var(--body);padding:.45em .6em;border-radius:10px;border:2px solid var(--plank-edge);box-sizing:border-box"></div>
+    <button class="btn primary" id="rnGo" style="margin:0;align-self:flex-end">Save name</button></div>`);
+  const inp=$('rnIn'),btn=$('rnGo');
+  const saveName=()=>{const n=inp.value.replace(/\s+/g,' ').trim().slice(0,14);if(!n){inp.focus();toast('Type a name first');return}
+    if(n===S.name){toast('That is already your name');return}const old=S.name;S.name=n;S.named=true;save();updateHUD();
+    if(typeof cloudDirty==='function')cloudDirty();if(typeof sendPresence==='function')sendPresence(true);
+    P.bubble=`I'm ${n} now!`;P.bt=3;if(typeof netSay==='function')netSay(`${old||'Penguin'} is now ${n}!`);sfx.chirp&&sfx.chirp();toast(`Name changed to ${n}`);openSettings()};
+  btn.onclick=saveName;inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')saveName()};inp.onkeyup=e=>e.stopPropagation()};
+
+
+/* ================= v54: pizza counter + brick oven in the Cocoa Shack (2D + 3D) ================= */
+function pzStart(){if(typeof openPizza==='function')openPizza();else toast('The pizza oven is still warming up!')}
+(function(){const R=ROOMS.cafe;if(R.things.some(t=>t.label==='Pizza counter'))return;
+  R.things.push({label:'Pizza counter',box:[690,196,180,150],at:[780,388],act:()=>{P.dir=1;pzStart()}})})();
+const _drawCafePZ=ROOMS.cafe.draw;ROOMS.cafe.draw=function(){_drawCafePZ.apply(this,arguments);const c=ctx;c.save();
+  /* counter */
+  c.fillStyle='rgba(0,0,0,.18)';c.fillRect(694,338,176,8);
+  c.fillStyle='#6d4428';c.fillRect(696,272,170,68);c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=2;
+  for(let i=0;i<3;i++){c.strokeRect(706+i*54,284,46,46)}
+  c.fillStyle='#8a5a36';c.fillRect(690,262,182,14);c.fillStyle='rgba(255,255,255,.12)';c.fillRect(690,262,182,3);
+  /* brick oven dome */
+  const ox=762,oy=262,r=58;c.fillStyle='#a0442f';c.beginPath();c.arc(ox,oy,r,Math.PI,0);c.closePath();c.fill();
+  c.save();c.beginPath();c.arc(ox,oy,r,Math.PI,0);c.closePath();c.clip();c.strokeStyle='rgba(60,20,12,.45)';c.lineWidth=1.5;
+  for(let y=oy-r;y<oy;y+=10){c.beginPath();c.moveTo(ox-r,y);c.lineTo(ox+r,y);c.stroke();const off=((y-oy)/10)%2?0:12;for(let x=ox-r+off;x<ox+r;x+=24){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+10);c.stroke()}}
+  c.restore();c.strokeStyle='#5e2a1c';c.lineWidth=3;c.beginPath();c.arc(ox,oy,r,Math.PI,0);c.stroke();
+  /* glowing mouth */
+  const fl=.75+.25*Math.sin(T*7)*Math.sin(T*3.1);c.fillStyle='#2a120c';c.beginPath();c.arc(ox,oy,26,Math.PI,0);c.closePath();c.fill();
+  const g=c.createRadialGradient(ox,oy,2,ox,oy,26);g.addColorStop(0,`rgba(255,200,90,${.95*fl})`);g.addColorStop(.6,`rgba(240,110,40,${.7*fl})`);g.addColorStop(1,'rgba(120,30,10,0)');
+  c.fillStyle=g;c.beginPath();c.arc(ox,oy,26,Math.PI,0);c.closePath();c.fill();
+  c.fillStyle=`rgba(255,170,80,${.12*fl})`;c.beginPath();c.ellipse(ox,oy+40,70,22,0,0,Math.PI*2);c.fill();
+  /* flue */
+  c.fillStyle='#4a4a52';c.fillRect(ox-7,oy-r-26,14,28);c.fillStyle='#5e5e68';c.fillRect(ox-10,oy-r-30,20,6);
+  /* dough ball, basil pot, peel */
+  c.fillStyle='#f3e2c0';c.beginPath();c.ellipse(838,258,13,8,0,0,Math.PI*2);c.fill();c.fillStyle='rgba(0,0,0,.08)';c.beginPath();c.ellipse(840,262,12,3,0,0,Math.PI*2);c.fill();
+  c.fillStyle='#b5683a';c.fillRect(852,246,14,16);c.fillStyle='#3f9a4a';[[855,243],[861,240],[866,244],[858,238]].forEach(([x,y])=>{c.beginPath();c.ellipse(x,y,4,2.6,.5,0,Math.PI*2);c.fill()});
+  c.strokeStyle='#c9925a';c.lineWidth=4;c.beginPath();c.moveTo(704,262);c.lineTo(712,214);c.stroke();c.fillStyle='#d6a16a';c.beginPath();c.ellipse(714,206,11,14,.15,0,Math.PI*2);c.fill();
+  /* chalk sign on the counter front */
+  c.fillStyle='#22302a';rr(720,292,112,30,6);c.fill();c.strokeStyle='#8a6440';c.lineWidth=3;rr(720,292,112,30,6);c.stroke();
+  c.fillStyle='#fff7e4';c.font="400 17px Sniglet, sans-serif";c.textAlign='center';c.textBaseline='middle';c.fillText('🍕 PIZZA',776,308);
+  c.restore()};
+if(ROOM3.cafe){const old=ROOM3.cafe;ROOM3.cafe=function(g,M){old(g,M);const X=M.X(780),z=-5.15;
+    g.add(box(4.5,1.05,1.3,'#6d4428',X,.52,z));g.add(box(4.7,.16,1.45,'#8a5a36',X,1.12,z));
+    const dome=mesh(new THREE.SphereGeometry(1.15,22,12,0,Math.PI*2,0,Math.PI/2),MAT('#a0442f'));dome.position.set(X-.4,1.2,z-.05);dome.scale.set(1,.9,.75);g.add(dome);
+    const mouthM=new THREE.MeshBasicMaterial({color:'#ff9a3c'});const mouth=new THREE.Mesh(new THREE.CircleGeometry(.48,18,0,Math.PI),mouthM);mouth.position.set(X-.4,1.21,z+.83);g.add(mouth);
+    const glow=new THREE.PointLight('#ff8a3a',1.2,5);glow.position.set(X-.4,1.6,z+1.3);g.add(glow);
+    g.add(cyl(.16,.16,1.4,'#4a4a52',X-.4,2.6,z-.15));
+    g.add(cyl(.32,.34,.14,'#f3e2c0',X+1.4,1.27,z+.15));g.add(cyl(.17,.15,.32,'#b5683a',X+1.95,1.36,z-.2));g.add(sph(.2,'#3f9a4a',X+1.95,1.62,z-.2));
+    const sign=signPlane('🍕 Pizza',1.9,.5,'#fff7e4','#12141c','#22302a');sign.position.set(X+.9,2.75,z+.6);g.add(sign);
+    const th=ROOMS.cafe.things.find(t=>t.label==='Pizza counter');if(th)pickBox(g,{type:'thing',th},X,1.3,z+.2,4.7,2.7,1.8);
+    sign.userData.face=1;W3.anim.push(sign);let t0=0;const tick=()=>{if(!g.parent||g.userData.disposed)return;t0+=.05;const f=.75+.25*Math.sin(t0*7)*Math.sin(t0*3.1);mouthM.color.setRGB(1,.45+.25*f,.15*f);glow.intensity=.8+.6*f;requestAnimationFrame(tick)};tick()};
+  Object.assign(ROOM3.cafe,{pitch:old.pitch,dist:old.dist});for(const k of Object.keys(old))if(!(k in ROOM3.cafe))ROOM3.cafe[k]=old[k]}
+/* Games menu: add the pizza counter to the arcade row */
+const _openGamesPZ=openGames;openGames=function(){_openGamesPZ();const row=$('mBody').querySelector('.row');if(!row)return;
+  const b=document.createElement('button');b.className='btn';b.textContent='🍕 Pizza Counter';row.appendChild(b);
+  b.addEventListener('click',e=>{e.stopPropagation();closeModal();if(room==='cafe')pzStart();else{if(mode==='skip'&&typeof endSkip==='function')endSkip();go('cafe',[780,400],()=>pzStart())}})};
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

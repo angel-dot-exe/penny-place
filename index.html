@@ -685,10 +685,10 @@ function drawHome(){resolveTops();
   ctx.fillStyle='#f4f7fb';rr(590,120,160,46,6);ctx.fill();ctx.fillStyle='#2a1e14';ctx.font='400 14px Sniglet, system-ui';ctx.textAlign='center';ctx.fillText(`${S.name||'My'}'s cabin`,670,141);ctx.font='700 11px Nunito, system-ui';ctx.fillText('home sweet home',670,157);ctx.textAlign='left';
   ctx.fillStyle='#4a6a3a';rr(420,578,120,22,6);ctx.fill();ctx.fillStyle='#f4f7fb';ctx.font='400 13px Sniglet, system-ui';ctx.textAlign='center';ctx.fillText('EXIT',480,594);ctx.textAlign='left';
   for(const f of S.furn)if(FURN[f.k]&&FURN[f.k].flat)drawFurn(f);
-  for(const f of S.furn)if(FURN[f.k]&&FURN[f.k].wall)drawFurn(f);
+  for(const f of S.furn)if(FURN[f.k]&&FURN[f.k].wall&&cwOnBack(f))drawFurn(f);
   if(!S.furn.length){ctx.fillStyle='rgba(18,26,48,.7)';rr(300,250,360,40,12);ctx.fill();ctx.fillStyle='#ffe3a3';ctx.font='800 14px Nunito, system-ui';ctx.textAlign='center';ctx.fillText('Tap "Shop" to make this place yours',480,275);ctx.textAlign='left'}
 }
-function furnAt(mx,my){const pr=f=>FURN[f.k].flat?0:FURN[f.k].wall?1:2;const list=S.furn.filter(f=>FURN[f.k]).slice().sort((a,b)=>pr(b)-pr(a)||b.y-a.y);
+function furnAt(mx,my){const pr=f=>FURN[f.k].flat?0:FURN[f.k].wall?1:2;const list=S.furn.filter(f=>FURN[f.k]&&cwOnBack(f)).slice().sort((a,b)=>pr(b)-pr(a)||b.y-a.y);
   for(const f of list){const d=fdim(f);if(mx>=f.x-d.w/2&&mx<=f.x+d.w/2&&my>=f.y-d.h&&my<=f.y+6)return f}return null}
 function clampF(f){const F=FURN[f.k],d=fdim(f);f.x=clamp(f.x,d.w/2+6,W-d.w/2-6);f.y=F.wall?clamp(f.y,d.h+20,342):clamp(f.y,F.flat?400:380,592)}
 const FLABEL={chair:'Sit down',sofa:'Flop on the sofa',bed:'Take a nap',shelf:'Read a book',desk:'Use the laptop',radio:'Play radio',tank:'Watch the fish',table:'Have some cocoa',plant:'Water the fern',lamp:'Toggle lamp',globe:'Shake the snow globe',ftree:'Admire the tree',rugr:'Soft rug',rugs:'Soft rug',painting:'Look at the painting',clock:'Check the time',fairy:'Toggle fairy lights',shelfw:'Little plants',photo:'Look at the photos'};
@@ -1752,7 +1752,7 @@ drawFurn=function(f){const L=liftOf(f);
   if(drag&&drag.f!==f&&SURF[f.k]&&surfaceUnder(drag.f)===f){const d=fdim(f);ctx.save();ctx.strokeStyle='#5fd0b8';ctx.lineWidth=4;ctx.setLineDash([8,5]);ctx.lineDashOffset=-T*30;ctx.strokeRect(f.x-d.w/2-8,f.y-d.h-8,d.w+16,d.h+16);ctx.restore();
     ctx.font='800 12px Nunito, system-ui';ctx.textAlign='center';ctx.fillStyle='rgba(18,26,48,.85)';const tw=ctx.measureText('Drop to place on top').width+16;rr(f.x-tw/2,f.y-d.h-34,tw,20,10);ctx.fill();ctx.fillStyle='#bdf5d9';ctx.fillText('Drop to place on top',f.x,f.y-d.h-20);ctx.textAlign='left'}
   if(!L)return _drawFurnS(f);ctx.save();ctx.translate(0,-L);_drawFurnS(f);ctx.restore()};
-furnAt=function(mx,my){const pr=f=>f.onId?3:FURN[f.k].flat?0:FURN[f.k].wall?1:2;const list=S.furn.filter(f=>FURN[f.k]).slice().sort((a,b)=>pr(b)-pr(a)||b.y-a.y);
+furnAt=function(mx,my){const pr=f=>f.onId?3:FURN[f.k].flat?0:FURN[f.k].wall?1:2;const list=S.furn.filter(f=>FURN[f.k]&&cwOnBack(f)).slice().sort((a,b)=>pr(b)-pr(a)||b.y-a.y);
   for(const f of list){const d=fdim(f),L=liftOf(f);if(mx>=f.x-d.w/2&&mx<=f.x+d.w/2&&my>=f.y-L-d.h&&my<=f.y-L+6)return f}return null};
 
 
@@ -2422,7 +2422,7 @@ function pickFurn(e){const rc=RC();rc.setFromCamera(ndc(e),V3.cam);const hit=rc.
 function pickPlane(e,plane){const rc=RC();rc.setFromCamera(ndc(e),V3.cam);const p=new THREE.Vector3();return rc.ray.intersectPlane(plane,p)?p:null}
 function ptrDown3(e){audioInit();V3.ptr={x:e.clientX,y:e.clientY,moved:0,yaw:V3.yaw,pitch:V3.pitch};const f=pickFurn(e);if(V3.decor&&f){V3.sel=f;updV3UI();liftOff(f);V3.drag=f;place3D()}$('v3dCanvas').setPointerCapture(e.pointerId)}
 function ptrMove3(e){if(!V3.ptr)return;const dx=e.clientX-V3.ptr.x,dy=e.clientY-V3.ptr.y;V3.ptr.moved=Math.max(V3.ptr.moved,Math.hypot(dx,dy));
-  if(V3.drag){const F=FURN[V3.drag.k];if(F.wall){const p=pickPlane(e,new THREE.Plane(new THREE.Vector3(0,0,1),5.95));if(p){V3.drag.x=PX(p.x);V3.drag.y=360-p.y*40+F.h/2}}else{const p=pickPlane(e,new THREE.Plane(new THREE.Vector3(0,1,0),0));if(p){V3.drag.x=PX(p.x);V3.drag.y=PY(p.z)}}clampF(V3.drag);resolveTops();place3D();return}
+  if(V3.drag){const F=FURN[V3.drag.k];if(F.wall){cwWallDrag(e,V3.drag,F)}else{const p=pickPlane(e,new THREE.Plane(new THREE.Vector3(0,1,0),0));if(p){V3.drag.x=PX(p.x);V3.drag.y=PY(p.z)}}clampF(V3.drag);resolveTops();place3D();return}
   if(V3.ptr.moved>5){V3.yaw=V3.ptr.yaw-dx*.008;V3.pitch=clamp(V3.ptr.pitch+dy*.006,.12,1.35)}}
 function ptrUp3(e){const p=V3.ptr;V3.ptr=null;if(V3.drag){placeOnSurface(V3.drag);V3.drag=null;sfx.thunk();save();rebuild3D(true);return}if(!p||p.moved>5)return;const f=pickFurn(e);
   if(V3.decor){V3.sel=f;updV3UI();place3D();return}
@@ -2457,7 +2457,7 @@ function loop3(now){requestAnimationFrame(loop3);if(!V3.open)return;const dt=Mat
   V3.fish.forEach((f,i)=>{const a=now/1000*.8+i*2;f.position.x=Math.sin(a)*.9;f.rotation.y=Math.cos(a)>0?Math.PI/2:-Math.PI/2});
   const tgt=V3.follow?new THREE.Vector3(V3.pos.x,1.6,V3.pos.z):new THREE.Vector3(0,1.8,0);const dist=V3.follow?Math.min(V3.dist,12):V3.dist;
   V3.cam.position.set(tgt.x+Math.sin(V3.yaw)*Math.cos(V3.pitch)*dist,tgt.y+Math.sin(V3.pitch)*dist,tgt.z+Math.cos(V3.yaw)*Math.cos(V3.pitch)*dist);V3.cam.lookAt(tgt);
-  {const c=V3.cam.position;if(V3.ceil)V3.ceil.visible=c.y<7.6;let backVis=true;for(const[m,ax,v]of V3.walls||[]){const out=ax==='z'?(v<0?c.z<v+.3:c.z>v-.3):(v<0?c.x<v+.3:c.x>v-.3);m.visible=!out;if(m===V3.back)backVis=!out}if(V3.backG)V3.backG.visible=backVis;for(const[f,m]of V3.fgroups)if(FURN[f.k]&&FURN[f.k].wall)m.visible=backVis}
+  {const c=V3.cam.position;if(V3.ceil)V3.ceil.visible=c.y<7.6;let backVis=true;for(const[m,ax,v]of V3.walls||[]){const out=ax==='z'?(v<0?c.z<v+.3:c.z>v-.3):(v<0?c.x<v+.3:c.x>v-.3);m.visible=!out;if(m===V3.back)backVis=!out}if(V3.backG)V3.backG.visible=backVis;cwWallVis(backVis)}
   if(PR&&S.partner&&PR.bt>0)$('v3dMsg').textContent=`${S.partner.name}: ${PR.bubble}`;
   try{V3.r.render(V3.scene,V3.cam);overlayCabin();V3.fails=0}catch(e){V3.fails=(V3.fails||0)+1;console.warn('3D cabin frame failed',e);if(V3.fails>4){V3.fails=0;close3D();S.view3d=false;$('b3d').setAttribute('aria-pressed',false);toast('3D had trouble drawing your cabin, so you\'re back in 2D.')}}}
 $('h3d').onclick=()=>{sfx.pop();open3D()};$('v3Back').onclick=()=>{sfx.door();close3D()};$('v3Decor').onclick=()=>{V3.decor=!V3.decor;if(!V3.decor)V3.sel=null;sfx.click();updV3UI();place3D()};
@@ -2560,8 +2560,8 @@ function decor3D(){const g=V3.roomG,[back,left,right,front]=V3.walls.map(w=>w[0]
   win3(left,-3,.6,2.4,2.4);win3(left,3,.6,2.4,2.4);win3(right,3,.6,2.4,2.4);win3(right,-2.5,-1.3,2.2,5.2,true);win3(front,-6,.6,2.8,2.4);win3(front,6,.6,2.8,2.4);
   for(const[w,len]of[[back,24],[left,12],[right,12],[front,24]]){w.add(box(len,1.6,.08,'#6b4a2b',0,-3.2,.05));w.add(box(len,.14,.14,'#4a2f1a',0,-2.35,.09));w.add(box(len,.25,.12,'#4a2f1a',0,-3.88,.08));w.add(box(len,.2,.12,'#5a3326',0,3.85,.08))}
   const tile=(x0,x1,z0,z1,a,b)=>{const t=canvasTex(128,128,c=>{for(let i=0;i<8;i++)for(let j=0;j<8;j++){c.fillStyle=(i+j)%2?a:b;c.fillRect(i*16,j*16,16,16)}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set((x1-x0)/2,(z1-z0)/2);
-    const m=mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),MAT(0xffffff,{map:t,roughness:.4}));m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,.012,(z0+z1)/2);g.add(m);g.add(box(x1-x0,.04,.12,'#c9ccd6',(x0+x1)/2,.02,z1))};
-  tile(4.5,12,-6,-1.2,'#f4f7fb','#cfe0f0');tile(-12,-4.5,-6,-1.2,'#d9f0ea','#a8dcc6');
+    const m=mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),MAT(0xd8d8d8,{map:t,roughness:.4}));m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,.012,(z0+z1)/2);g.add(m);g.add(box(x1-x0,.04,.12,'#c9ccd6',(x0+x1)/2,.02,z1))};
+  tile(4.5,12,-6,-1.2,'#d4e2ee','#8eb0d0');tile(-12,-4.5,-6,-1.2,'#cfe6dc','#7fbba0');
   const bg=V3.backG;for(const x of[-4.5,4.5]){bg.add(box(.5,8,.5,'#6b4a2b',x,4,-5.75))}const fg=new THREE.Group();front.add(fg);for(const x of[-4.5,4.5])fg.add(box(.5,8,.5,'#6b4a2b',-x,0,.25));
   V3.ceil.add(box(.45,.5,12,'#4a2f1a',-4.5,7.6,0));V3.ceil.add(box(.45,.5,12,'#4a2f1a',4.5,7.6,0));
   for(const x of[-8,0,8]){V3.ceil.add(cyl(.02,.02,1.6,'#2a1e14',x,7.1,0));V3.ceil.add(cone(.55,.45,'#e0a63a',x,6.1,0,{emissive:'#ffb060',emissiveIntensity:.4}));const L=new THREE.PointLight(0xffd090,.35,9,2);L.position.set(x,5.7,0);V3.ceil.add(L)}
@@ -2953,7 +2953,7 @@ function guests3D(now){if(!V3.scene)return;V3.guests=V3.guests||new Map();const 
   if(HOSTP&&!V3.disco){V3.disco=new THREE.PointLight(0xff6ad5,1.2,30,1.5);V3.disco.position.set(0,7,0);V3.scene.add(V3.disco)}if(V3.disco){V3.disco.visible=!!HOSTP;if(HOSTP)V3.disco.color.setHSL((now/2000)%1,.9,.6)}}
 /* ---------- visiting friends' cabins ---------- */
 let VISIT=null;
-async function publishCabin(){if(!ACCOUNT)return;const db=await capDb();if(!db)return;const body={n:(S.name||'Penguin').slice(0,14),w:S.wallT||'logs',f:S.floorT||'planks',furn:S.furn.filter(f=>FURN[f.k]).map(f=>({k:f.k,x:Math.round(f.x),y:Math.round(f.y),o:f.o||0,ry:f.ry,on:f.on,g:f.g,v:f.v,c:f.c,id:f.id,onId:f.onId,dx:f.dx})).slice(0,120)};
+async function publishCabin(){if(!ACCOUNT)return;const db=await capDb();if(!db)return;const body={n:(S.name||'Penguin').slice(0,14),w:S.wallT||'logs',f:S.floorT||'planks',furn:S.furn.filter(f=>FURN[f.k]).map(f=>({k:f.k,x:Math.round(f.x),y:Math.round(f.y),o:f.o||0,ry:f.ry,on:f.on,g:f.g,v:f.v,c:f.c,id:f.id,onId:f.onId,dx:f.dx,wl:f.wl,wz:f.wz})).slice(0,120)};
   const js=JSON.stringify(body);if(js===publishCabin.last)return;publishCabin.last=js;try{await db.doc('cabins/'+ACCOUNT.id).set(body)}catch(e){publishCabin.last=null}}
 setInterval(publishCabin,15000);
 async function visitCabin(by,name){const db=await capDb();if(!db)return toast('Visiting needs you to be logged in.');let snap;try{snap=await db.doc('cabins/'+by).get()}catch(e){return toast('Couldn\'t reach their cabin right now.')}
@@ -8639,6 +8639,44 @@ const _saveNM=save;save=function(){let changed=false;
 window.addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue||!inGame)return;try{if(nmAdopt(JSON.parse(e.newValue)))toast(`Name updated to ${S.name}`)}catch(x){}});
 const _enterGameNM=enterGame;enterGame=function(how){try{if(how==='account')nmAdopt(loadSave())}catch(e){}NM.last=S.name;return _enterGameNM.apply(this,arguments)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&inGame){try{const r=localStorage.getItem(KEY);if(r&&nmAdopt(JSON.parse(r)))toast(`Name updated to ${S.name}`)}catch(e){}}});
+
+/* ================= v61: true colours in 3D, colourful furniture, matching walls, decorate every wall ================= */
+/* 1) Colours are written as normal web (sRGB) colours, but the 3D renderer treated them as linear light and brightened
+      them on output, so everything looked pale. Convert once when a material is made. */
+const _MAT61=MAT;MAT=function(c,o){const m=_MAT61(c,o);try{if(m&&m.color&&!(o&&o.lin))m.color.convertSRGBToLinear()}catch(e){}return m};
+/* 2) the furniture models come in beige/peach — give the cushions and quilt the same colours as the 2D cabin */
+const CW_TINT={'furn/loungeSofa':'#3f6fa0','furn/loungeChair':'#b8344a','furn/bedDouble':'#4a78c9','furn/rugRectangle':'#b8344a'};
+const CW_CARPET=(()=>{let c=null;return()=>c||(c=window.THREE?new THREE.Color(0xe87a4d).convertSRGBToLinear():null)})();
+const _WM_fit61=WM_fit;WM_fit=function(path,tpl,o){const w=_WM_fit61.apply(this,arguments);try{w.userData.path=path}catch(e){}return w};
+const _WM_own61=WM_own;WM_own=function(w){const r=_WM_own61.apply(this,arguments);try{const tint=w.userData&&CW_TINT[w.userData.path],ref=CW_CARPET();
+    if(tint&&ref)w.traverse(n=>{if(!n.isMesh||n.userData.ink)return;for(const m of(Array.isArray(n.material)?n.material:[n.material])){if(!m||!m.color)continue;const c=m.color;
+      if(Math.abs(c.r-ref.r)+Math.abs(c.g-ref.g)+Math.abs(c.b-ref.b)<.12)c.set(tint).convertSRGBToLinear()}})}catch(e){}return r};
+/* 3) partition / half walls wear the same wallpaper as the cabin walls */
+const CW_WT={k:null,t:null};
+function cwWallTex(){if(CW_WT.k===S.wallT&&CW_WT.t)return CW_WT.t;if(CW_WT.t)CW_WT.t.dispose();CW_WT.k=S.wallT;CW_WT.t=canvasTex(960,360,()=>wallpaper());CW_WT.t.userData={keep:1};return CW_WT.t}
+const _furn3D61=furn3D;furn3D=function(f){const g=_furn3D61.apply(this,arguments);
+  if(f&&/^pwall/.test(f.k)&&window.THREE&&!(room==='visit'))try{const base=cwWallTex();
+    g.traverse(n=>{if(!n.isMesh||n.userData.ink||n.userData.cwTex||!n.material||!n.material.color||!n.geometry||n.geometry.type!=='BoxGeometry')return;const gp=n.geometry.parameters;if(!(gp.height>=1&&gp.depth<=.4&&gp.width>=.6))return;
+      const p=n.geometry.parameters,t=base.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(Math.max(.05,p.width/24),Math.max(.05,p.height/8));t.offset.set(0,1-p.height/8);
+      n.material=MAT(0xffffff,{map:t});n.userData.cwTex=t;
+      g.add(Object.assign(box(p.width+.08,.16,p.depth+.12,'#6b4a2b',n.position.x,n.position.y+p.height/2+.06,n.position.z),{}))})}catch(e){console.warn('wall tex',e)}
+  return g};
+/* 4) wall decorations on any wall (back, left, right, front). f.wl = 'b'|'l'|'r'|'f', f.wz = spot along a side wall */
+const CW_WI={b:0,l:1,r:2,f:3};
+function cwWallPose(f,m){const H=(360-f.y)/40,wl=f.wl||'b';
+  if(wl==='l'){m.position.set(-11.95,H,f.wz||0);m.rotation.set(0,Math.PI/2,0)}else if(wl==='r'){m.position.set(11.95,H,f.wz||0);m.rotation.set(0,-Math.PI/2,0)}
+  else if(wl==='f'){m.position.set(UX(f.x),H,5.95);m.rotation.set(0,Math.PI,0)}}
+const _place3D61=place3D;place3D=function(){const r=_place3D61.apply(this,arguments);try{for(const[f,m]of V3.fgroups)if(FURN[f.k]&&FURN[f.k].wall&&f.wl&&f.wl!=='b')cwWallPose(f,m)}catch(e){}return r};
+function cwWallVis(backVis){for(const[f,m]of V3.fgroups){if(!FURN[f.k]||!FURN[f.k].wall)continue;const w=V3.walls&&V3.walls[CW_WI[f.wl||'b']];m.visible=w?w[0].visible:backVis}}
+function cwWallDrag(e,f,F){const ww=fdim(f).w/40,cands=[['b',new THREE.Plane(new THREE.Vector3(0,0,1),5.95)],['l',new THREE.Plane(new THREE.Vector3(1,0,0),11.95)],['r',new THREE.Plane(new THREE.Vector3(-1,0,0),11.95)],['f',new THREE.Plane(new THREE.Vector3(0,0,-1),5.95)]];
+  let best=null,bd=1e9;const cp=V3.cam.position;
+  for(const[wl,pl]of cands){const w=V3.walls&&V3.walls[CW_WI[wl]];if(w&&!w[0].visible)continue;const p=pickPlane(e,pl);if(!p||p.y<.3||p.y>7.6)continue;
+    const along=wl==='l'||wl==='r'?p.z:p.x,lim=wl==='l'||wl==='r'?6.4:12.4;if(Math.abs(along)>lim)continue;const d=p.distanceTo(cp);if(d<bd){bd=d;best=[wl,p]}}
+  if(!best)return;const[wl,p]=best;const was=f.wl||'b';f.wl=wl;
+  if(wl==='l'||wl==='r'){const lim=6-ww/2-.15;f.wz=Math.max(-lim,Math.min(lim,p.z))}else{f.x=PX(p.x);delete f.wz}
+  f.y=360-p.y*40+F.h/2;if(was!==wl){try{sfx.click&&sfx.click()}catch(e){}}}
+/* 2D shows only the back wall: decorations hung on other walls stay in 3D (and are skipped by 2D taps) */
+function cwOnBack(f){return!f.wl||f.wl==='b'}
 
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}

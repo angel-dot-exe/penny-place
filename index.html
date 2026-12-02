@@ -7023,6 +7023,349 @@ const _updateACT=update;update=function(dt){_updateACT.apply(this,arguments);con
 /* sitting on chairs/sofas/beds goes through sitOn, not useFurn */
 if(typeof sitOn==='function'){const _sitOnACT=sitOn;sitOn=function(f){const r=_sitOnACT.apply(this,arguments);try{if(r&&f&&f.k)actStart('furn',f.k,{f,dur:Infinity,data:{sit:1}})}catch(e){}return r}}
 
+/* ================= AI: island animation pass — every penguin action outside the cabin, 2D + island 3D (W3) ================= */
+/* One shared "pose" per penguin (player, townsfolk, real players, your date) is computed each frame from what it's doing
+   (walk, sit, dance, emotes, social gestures, held drinks/food, talking, idle fidgets, snowball throws …) and applied by
+   both renderers: 2D (drawPenguin, rooms other than home/visit) and the island 3D view (charW3).
+   Gestures travel to other players as a short-lived presence field `g:{k,i}` plus `dr` (facing); older clients ignore them. */
+const AI_RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
+const AI_K=AI_RM?.45:1;
+const AI={me:null,actId:0,held:null,hat:undefined,wish:null,pat:null,thr:null,seq:0,err:0,inR:false,rctx:null,cur:null,botMap:null};
+const AI_cl=v=>v<0?0:v>1?1:v;
+const AI_seg=(t,a,b)=>AI_cl((t-a)/(b-a));
+const AI_bump=(t,a,b)=>{if(t<=a||t>=b)return 0;return Math.sin((t-a)/(b-a)*Math.PI)};
+const AI_io=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+const AI_out=k=>1-(1-k)*(1-k)*(1-k);
+function AI_ok2(){return room!=='home'&&room!=='visit'}
+function AI_newSt(key,kind,ref){return{key,kind,ref,g:null,gi:0,once:0,p:AI_mkPose(),sitOn:false,sitT:-9,dsOn:false,dsT:-9,bubS:'',talkT:-9,idle:0,fid:0,fidT:-99,fidN:2,seed:Math.random()*10,
+  lastDir:0,turnT:-9,stepN:0,stepF:0,lt:-1,x:480,y:480,s:1,dir:1,yaw3:null}}
+function AI_mkPose(){return{hop:0,lean:0,roll:0,dx:0,sx2:0,sx:1,sy:1,spin:0,R:{e:0,az:0,w:0},L:{e:0,az:0,w:0},headP:0,headY:0,eye:0,lx:0,ly:0,blush:0,ball:0,ballR:1,item:0,itemR:1,mugK:0,bite:0,faceX:null,faceY:0,faceDir:0}}
+function AI_reset(p){p.hop=p.lean=p.roll=p.dx=p.sx2=p.spin=p.headP=p.headY=p.lx=p.ly=p.blush=p.ball=p.item=p.mugK=p.bite=0;p.sx=p.sy=1;p.R.w=p.L.w=0;p.eye=0;p.faceX=null;p.faceDir=0;p.ballR=p.itemR=1}
+/* arm target: e = raise angle from hanging (0) to straight up (PI); az = 0 out to the side, +PI/2 forward, -PI/2 back */
+function AI_A(a,e,az,w){if(!(w>0))return;w=Math.min(1,w);if(a.w<=0){a.e=e;a.az=az;a.w=w;return}a.e+=(e-a.e)*w;a.az+=(az-a.az)*w;a.w=Math.max(a.w,w)}
+function AI_land(p,t,tl,w){const q=AI_bump(t,tl,tl+.2);p.sy*=1-.13*q*w*AI_K;p.sx*=1+.09*q*w*AI_K}
+AI.me=AI_newSt('me','me',null);
+
+/* ---------- gestures (anticipation → action → follow-through), shared by 2D and 3D ---------- */
+const AI_G={
+  wave:{d:1.75,f(p,t,st,w,A,B){const osc=t>.24&&t<1.45?Math.sin((t-.24)*13):0;AI_A(A,2.45+.28*osc,.6+.4*osc,w);p.hop+=4*AI_bump(t,0,.32)*w;AI_land(p,t,.3,w);p.lean-=.05*w;if(t>.28&&t<1.5)p.eye=2;p.headY+=.18*w;p.headP-=.08*w}},
+  happy:{d:1.35,f(p,t,st,w,A,B){const k=Math.min(t,1.1);const h=Math.abs(Math.sin(k/1.1*Math.PI*2));p.hop+=8*h*w;AI_land(p,t,.55,w);AI_land(p,t,1.1,w);const fl=Math.sin(t*24)*.4;AI_A(A,1.25+fl,.35,w);AI_A(B,1.25-fl,.35,w);p.eye=2;p.blush=Math.max(p.blush,.4*w)}},
+  love:{d:2.2,f(p,t,st,w,A,B){AI_A(A,1.45,2.2,w);AI_A(B,1.45,2.2,w);p.roll+=.13*Math.sin(t*4.2)*w;p.lean+=.05*Math.sin(t*4.2)*w;p.hop+=2*Math.abs(Math.sin(t*4.2))*w;p.eye=2;p.blush=Math.max(p.blush,w);
+    if(AI_once(st,1,t>.2))AI_fx('hearts',st,3);if(AI_once(st,2,t>1))AI_fx('hearts',st,2)}},
+  wow:{d:1.15,f(p,t,st,w,A,B){const a=AI_bump(t,0,.14);p.sy*=1-.1*a*AI_K;p.sx*=1+.07*a*AI_K;const j=AI_bump(t,.12,.5);p.hop+=11*j*w;p.lean-=.16*AI_seg(t,.1,.25)*w;AI_land(p,t,.48,w);
+    AI_A(A,1.9,.15,w);AI_A(B,1.9,.15,w);if(t>.1)p.eye=3;p.headP-=.15*w}},
+  shiver:{d:1.8,f(p,t,st,w,A,B){p.sx2+=1.6*Math.sin(t*62)*w*AI_K;p.roll+=.05*Math.sin(t*55)*w*AI_K;AI_A(A,.6,2.5,w);AI_A(B,.6,2.5,w);p.sy*=1-.05*w;p.headP+=.12*w;p.eye=t%0.9<.5?1:0;
+    if(AI_once(st,1,t>.35))AI_fx('breath',st);if(AI_once(st,2,t>1.05))AI_fx('breath',st)}},
+  cocoa:{d:1.9,f(p,t,st,w,A,B){const k=AI_seg(t,.15,.5)*(1-AI_seg(t,1.35,1.7));AI_A(A,.9+1.15*k,1.3+.75*k,w);p.headP-=.28*k*w;p.lean-=.06*k*w;if(t>.55&&t<1.3)p.eye=1;
+    if(AI_once(st,1,t>.6))AI_fx('steam',st);if(AI_once(st,2,t>1.5))AI_fx('hearts',st,1)}},
+  party:{d:1.7,f(p,t,st,w,A,B){const a=AI_bump(t,0,.18);p.sy*=1-.14*a*AI_K;p.sx*=1+.09*a*AI_K;const j=AI_seg(t,.16,.6);p.hop+=17*Math.sin(j*Math.PI)*w;AI_land(p,t,.6,w);
+    const up=AI_seg(t,.1,.24);const fl=t>.6?Math.sin(t*20)*.3:0;AI_A(A,.6+2.2*up+fl,.3,w);AI_A(B,.6+2.2*up-fl,.3,w);if(t>.16)p.eye=2;p.headP-=.12*up*w;if(AI_once(st,1,t>.26))AI_fx('confetti',st)}},
+  sleep:{d:2.7,f(p,t,st,w,A,B){const y=AI_bump(t,0,.9);p.sy*=1+.06*y;AI_A(A,1.9*y,2,w*y);p.headP-=.32*y*w;if(t>.25)p.eye=1;const dr=AI_seg(t,.85,1.25)*(1-AI_seg(t,2.35,2.6));
+    p.headP+=.32*dr*w;p.lean+=(.05+.03*Math.sin(t*2.5))*dr*w;p.sy*=1-.04*dr;if(t>2.45)p.eye=0;if(AI_once(st,1,t>1))AI_fx('z',st);if(AI_once(st,2,t>1.55))AI_fx('z',st);if(AI_once(st,4,t>2.1))AI_fx('z',st)}},
+  hi5:{d:1.4,f(p,t,st,w,A,B){const tg=AI_tgt(st);if(tg)AI_faceTo(p,st,tg);const wu=AI_seg(t,0,.24),sw=AI_seg(t,.24,.38);
+    AI_A(A,2.0+.55*sw,-.35+(1.65)*AI_out(sw),w);p.lean+=(-.06*wu+.16*AI_out(sw))*w*(1-AI_seg(t,.7,1.2));p.dx+=Math.max(0,Math.min(7,((tg?Math.abs(tg.x-st.x):44)-50)/2))*AI_out(sw)*w;p.hop+=3*AI_bump(t,.3,.6)*w;if(t>.36)p.eye=2;
+    if(AI_once(st,1,t>.37)){AI_fx('spark5',st,tg);if(st===AI.me&&typeof sfx!=='undefined'&&sfx.clink)try{sfx.clink()}catch(e){}}}},
+  hug:{d:2.5,f(p,t,st,w,A,B){const tg=AI_tgt(st);if(tg)AI_faceTo(p,st,tg);const k=AI_io(AI_seg(t,0,.42))*(1-AI_io(AI_seg(t,2.05,2.45)));const gap=tg?Math.abs(tg.x-st.x):44;
+    p.dx+=Math.max(0,Math.min(12,(gap-40)/2))*k;AI_A(A,1.35+.12*Math.sin(t*6)*k,1.95,w*k+.001);AI_A(B,1.35+.12*Math.sin(t*6)*k,1.95,w*k+.001);p.lean+=.12*k;p.roll+=.09*Math.sin(t*3)*k;
+    p.sy*=1-.035*(1+Math.sin(t*6))*k;if(t>.35&&t<2.1)p.eye=2;p.blush=Math.max(p.blush,k);if(AI_once(st,1,t>.5))AI_fx('hearts',st,3);if(AI_once(st,2,t>1.3))AI_fx('hearts',st,2)}},
+  give:{d:1.5,f(p,t,st,w,A,B){const tg=AI_tgt(st);if(tg)AI_faceTo(p,st,tg);const k=AI_out(AI_seg(t,.1,.45));AI_A(A,.8+.75*k,.9+.7*k,w);p.dx+=5*k*w;p.lean+=.09*k*w;if(t<.85){p.item=1;p.itemR=A===p.R?1:0}if(t>.85)p.eye=2;
+    if(AI_once(st,1,t>.85))AI_fx('spark',st)}},
+  receive:{d:1.1,f(p,t,st,w,A,B){p.hop+=6*AI_bump(t,.05,.45)*w;AI_land(p,t,.45,w);p.lean-=.05*AI_bump(t,0,.5)*w;p.eye=2;if(AI_once(st,1,t>.1))AI_fx('spark',st)}},
+  enter:{d:.6,f(p,t,st,w,A,B){p.hop+=8*AI_bump(t,0,.38)*AI_K;AI_land(p,t,.36,1);p.roll+=.1*Math.sin(t*16)*(1-t/.6);AI_A(A,.9,.2,AI_bump(t,0,.45));AI_A(B,.9,.2,AI_bump(t,0,.45))}},
+  greet:{d:.95,f(p,t,st,w,A,B){p.hop+=6*AI_bump(t,.05,.38)*w;AI_land(p,t,.38,w);const osc=t>.3?Math.sin((t-.3)*14):0;AI_A(A,2.2+.25*osc,.6+.3*osc,w*AI_bump(t,0,.95)*1.4);p.eye=2;p.headP-=.08*w}},
+  pat:{d:1.6,f(p,t,st,w,A,B){if(typeof PETR!=='undefined')AI_faceTo(p,st,PETR);const k=AI_io(AI_seg(t,0,.3))*(1-AI_io(AI_seg(t,1.3,1.6)));p.lean+=.3*k*AI_K;p.sy*=1-.1*k;p.dx+=4*k;
+    AI_A(A,1.15+.3*Math.abs(Math.sin(t*9))*k,1.45,k+.001);p.eye=2;p.headP+=.2*k}},
+  throw:{d:.85,f(p,t,st,w,A,B){/* scoop → wind-up → release (≈.30s) → follow-through → settle */
+    const sc1=AI_bump(t,0,.24),wu=AI_seg(t,.16,.3),rel=AI_seg(t,.3,.4),ft=AI_seg(t,.4,.6),st2=AI_seg(t,.6,.85);
+    p.sy*=1-.16*sc1*AI_K;p.sx*=1+.08*sc1*AI_K;p.lean+=(.32*sc1-.14*wu*(1-rel)+.16*rel*(1-st2))*AI_K;p.hop+=2*AI_bump(t,.28,.45);
+    let e=.6,az=1.6;if(t<.16){e=.5+.2*sc1;az=1.6}else if(t<.3){e=.6+1.9*AI_io(wu);az=1.6-2.8*AI_io(wu)}else if(t<.4){e=2.5-1.15*AI_out(rel);az=-1.2+2.8*AI_out(rel)}else{e=1.35-.55*ft;az=1.6-.5*ft}
+    AI_A(A,e,az,w);AI_A(B,.5+.5*wu*(1-rel),-.6,w*.8);if(t>.1&&t<.31){p.ball=1;p.ballR=A===p.R?1:0}p.headP+=.15*sc1-.08*wu;
+    if(AI_once(st,1,t>.08))AI_fx('scoop',st)}},
+  coin:{d:.95,f(p,t,st,w,A,B){const wu=AI_seg(t,0,.18),fl=AI_seg(t,.18,.32);AI_A(A,.8+.4*wu+.9*AI_out(fl),1.2-.6*wu+.6*fl,w);p.lean+=(-.05*wu+.08*fl)*w;if(t>.4)p.eye=1;p.headP-=.1*fl*w}},
+  hat:{d:1.0,f(p,t,st,w,A,B){p.hop+=5*AI_bump(t,.05,.35)*w;AI_land(p,t,.35,w);AI_A(A,2.6*AI_bump(t,0,1)+.1,.9,w);p.eye=2;if(AI_once(st,1,t>.2))AI_fx('spark',st)}},
+  post:{d:.95,f(p,t,st,w,A,B){const k=AI_bump(t,0,.95);AI_A(A,1.5*k,1.5,w);p.lean+=.08*k;p.dx+=3*k}},
+  nod:{d:.7,f(p,t,st,w){p.headP+=.18*Math.sin(t*18)*AI_bump(t,0,.7)}}
+};
+function AI_once(st,bit,cond){if(!cond||(st.once&bit))return false;st.once|=bit;return true}
+function AI_gest(st,k,data){if(!st||!AI_G[k])return;st.g={k,t0:T,d:AI_G[k].d,data:data||null,id:(Date.now()%2000000000)+(++AI.seq)};st.once=0}
+function AI_gestMe(k,data){AI_gest(AI.me,k,data)}
+/* gesture target (another penguin): explicit data.o (2D {x,y}), else for remote penguins: me when close */
+function AI_tgt(st){const g=st.g;if(g&&g.data&&g.data.o&&typeof g.data.o.x==='number')return g.data.o;if(st.kind==='rem'||st.kind==='bot'){if(Math.hypot(P.x-st.x,P.y-st.y)<150)return P}return null}
+function AI_faceTo(p,st,o){if(!o||typeof o.x!=='number')return;p.faceDir=o.x>st.x?1:-1;p.faceX=o.x;p.faceY=o.y}
+
+/* ---------- the pose: layered (held → talk → idle → sit → dance → special → gesture) ---------- */
+function AI_pose(st,inf,r3){const p=st.p;AI_reset(p);const t=T,dtp=st.lt<0?0:Math.min(.1,Math.max(0,t-st.lt));st.lt=t;
+  /* events */
+  if(inf.sit&&!st.sitOn)st.sitT=t;st.sitOn=!!inf.sit;
+  if(inf.ds&&!st.dsOn)st.dsT=t;st.dsOn=!!inf.ds;
+  if(inf.bt>0&&inf.bub&&inf.bub!==st.bubS){st.bubS=inf.bub;if(/[a-z]{2}/i.test(inf.bub))st.talkT=t}if(!(inf.bt>0))st.bubS='';
+  if(st.g&&t-st.g.t0>st.g.d)st.g=null;
+  if(st.g&&inf.mv&&st.g.k!=='enter')st.g=null;
+  const A=inf.held?p.L:p.R,B=inf.held?p.R:p.L;
+  /* blink (occasional double blink) */
+  const bl=(t*.27+st.seed)%1;if(bl<.033||(st.seed>6&&bl>.075&&bl<.105))p.eye=1;
+  /* held drink / food: periodic sips and bites */
+  if(inf.held){const ph=inf.held.t%6,up=AI_io(AI_seg(ph,4.4,4.85)),dn=AI_io(AI_seg(ph,5.55,5.98)),k=up*(1-dn);p.mugK=k;
+    if(inf.held.food){const ch=ph>4.75&&ph<5.5?Math.abs(Math.sin((ph-4.75)*Math.PI*2.6)):0;p.bite=ch;AI_A(p.R,.95+.75*k,1.4+.3*k,1);p.headP+=(.12*ch-.05*k);p.lean+=.06*k+.04*ch;if(ch>.6)p.eye=1}
+    else{AI_A(p.R,.95+1.13*k,1.4+.67*k,1);p.headP-=.28*k;p.lean-=.05*k;if(k>.7)p.eye=1}}
+  /* talking: little nods + flipper gesture while the speech bubble is fresh */
+  const tt=t-st.talkT;if(inf.bt>0&&tt<1.9&&!inf.ds){const env=AI_seg(tt,0,.12)*(1-AI_seg(tt,1.4,1.9));p.headP+=.07*Math.sin(tt*11)*env;p.hop+=1.2*Math.abs(Math.sin(tt*11))*env*AI_K;
+    if(!inf.sit||!inf.sit.lie)AI_A(A,.45+.5*AI_bump(tt%0.95,0,.95),1.25,.85*env);p.headY+=.12*Math.sin(tt*3)*env}
+  /* idle fidgets after a few seconds standing still: look around, stretch, flipper flap, glance up */
+  const still=!inf.mv&&!inf.ds&&!inf.sit&&!st.g&&!inf.held&&!inf.skate&&!(inf.bt>0);st.idle=still?st.idle+dtp:0;
+  if(still&&st.idle>4){if(t-st.fidT>st.fidN){st.fid=1+Math.floor(Math.random()*4);st.fidT=t;st.fidN=4.5+Math.random()*4}
+    const u=t-st.fidT;if(st.fid===1&&u<1.8){const k=AI_bump(u,0,1.8);p.lx-=1.5*k;p.headY+=.9*Math.sin(u*3.5)*k;p.lean-=.03*k}
+    else if(st.fid===2&&u<1.4){const k=AI_bump(u,0,1.4);p.sy*=1+.06*k*AI_K;p.sx*=1-.03*k;AI_A(A,2.5*k,.25,k);AI_A(B,2.5*k,.25,k);p.headP-=.2*k;if(k>.6)p.eye=1}
+    else if(st.fid===3&&u<.75){const k=AI_bump(u,0,.75),f=Math.sin(u*26)*.5;AI_A(A,.7+f,.3,k);AI_A(B,.7-f,.3,k)}
+    else if(st.fid===4&&u<1.5){const k=AI_bump(u,0,1.5);p.ly-=1.3*k;p.lx+=.6*k;p.headP-=.25*k}}
+  else if(!still)st.fidT=Math.max(st.fidT,t-st.fidN+1.5);
+  /* sitting: drop with squash, settle, then small shifts */
+  if(inf.sit&&!inf.sit.lie){const k=(t-st.sitT)/.55;if(k<1){if(k<.32){const q=AI_io(k/.32);p.sy*=1.2-.34*q;p.hop+=5*(1-q)}else{const u=k-.32;p.sy*=1-.14*Math.exp(-u*7)*Math.cos(u*22);p.sx*=1+.07*Math.exp(-u*7)*Math.cos(u*22)}}
+    else{const c=(t+st.seed)%5.2,cy=Math.floor((t+st.seed)/5.2);if(c<.8){const b=AI_bump(c,0,.8);p.lean+=(cy%2?.06:-.05)*b;p.roll+=(cy%2?.06:-.06)*b}else if(c>2.6&&c<3.2){AI_A(A,.7,1.2,AI_bump(c,2.6,3.2))}
+      p.sy*=1+.012*Math.sin(t*1.8+st.seed)}}
+  /* dancing: three choreographies on a shared 120 bpm beat (everyone dances in sync) */
+  if(inf.ds){const w=AI_seg(t-st.dsT,0,.3),b=t*2;
+    if(inf.ds===2){const sw=Math.sin(Math.PI*b/2),bt=Math.abs(Math.sin(Math.PI*b));p.lean+=.28*sw*w*AI_K;p.roll+=.28*sw*w*AI_K;p.sx2+=7*sw*w*AI_K;p.hop+=3*bt*w;p.sy*=1-.04*(1-bt)*w;
+      const wv=Math.sin(Math.PI*b);AI_A(p.R,2.55+.3*wv,.35+.35*wv,w);AI_A(p.L,2.55-.3*wv,.35-.35*wv,w);p.headP+=.1*sw*w;p.eye=2}
+    else if(inf.ds===3){const bar=(b%4),spin=bar<2?0:AI_io(AI_seg(bar,2,3.6))*Math.PI*2,step=Math.sin(Math.PI*b);p.spin+=spin*w;
+      if(bar<2){p.lean+=.12*step*w*AI_K;p.sx2+=5*step*w*AI_K;p.hop+=4*Math.abs(step)*w;AI_A(p.R,1.45+.4*step,.1,w);AI_A(p.L,1.45-.4*step,.1,w)}
+      else{p.hop+=9*AI_bump(bar,3.35,3.95)*w;AI_land(p,bar,3.9,w);AI_A(p.R,1.65,0,w);AI_A(p.L,1.65,0,w);p.headP-=.1*w;p.eye=2}}
+    else{const h=Math.abs(Math.sin(Math.PI*b)),land=Math.pow(1-h,6),al=Math.sin(Math.PI*b);p.hop+=11*h*w*AI_K;p.sy*=1-.13*land*w*AI_K;p.sx*=1+.09*land*w*AI_K;p.lean+=.06*al*w;
+      AI_A(p.R,1.5+1.15*al,.85,w);AI_A(p.L,1.5-1.15*al,.85,w);p.headP+=.14*h*w;if(h>.5)p.eye=2}}
+  /* special states */
+  if(inf.skate&&!inf.ds&&!r3){AI_A(A,1.05+.1*Math.sin(t*2),-1,.8);AI_A(B,1.05-.1*Math.sin(t*2),-1,.8)}
+  if(inf.slide){AI_A(p.R,2.6+.15*Math.sin(t*14),.5,1);AI_A(p.L,2.6-.15*Math.sin(t*14),.5,1);p.lean-=.14;p.eye=2}
+  if(st===AI.me&&mode==='skip'&&typeof SK!=='undefined'&&SK){const m=SK.phase==='aim'&&typeof meter==='function'?meter():0;
+    if(SK.phase==='aim'){AI_A(A,1.0+.55*m,-.4-.6*m,1);p.lean-=.05*m;p.ball=2;p.ballR=A===p.R?1:0;p.sy*=1-.05*m}
+    else if(SK.phase==='fly'&&SK.c===0){const u=AI_cl(SK.p*2.2);AI_A(A,1.4-.3*u,-.6+2.2*AI_out(u),1-u*.6);p.lean+=.14*(1-u*.5)}
+    else if(SK.phase==='done'&&SK.hops>=3&&SK.t<1.2){p.hop+=7*AI_bump(SK.t,0,.5);AI_A(p.R,2.4*AI_bump(SK.t,0,1.2),.3,1);AI_A(p.L,2.4*AI_bump(SK.t,0,1.2),.3,1);p.eye=2}}
+  if(inf.special)inf.special(p,t);
+  /* gesture on top */
+  if(st.g){const g=st.g,u=t-g.t0,w=AI_seg(u,0,.14)*(1-AI_seg(u,g.d-.22,g.d));try{AI_G[g.k].f(p,u,st,w,A,B)}catch(e){}}
+  /* airborne stretch */
+  if(p.hop>2){p.sy*=1+.0035*p.hop*AI_K;p.sx*=1-.002*p.hop*AI_K}
+  return p}
+
+/* ---------- 2D particles (pooled) ---------- */
+const AI_P=[];for(let i=0;i<160;i++)AI_P.push({on:0,k:'',x:0,y:0,vx:0,vy:0,g:0,t:0,life:1,sz:1,c:'#fff',r:0,vr:0,ly:1,dr:0});
+function AI_sp(k,x,y,vx,vy,life,sz,c,g,ly,dr){let q=null;for(const o of AI_P)if(!o.on){q=o;break}if(!q){q=AI_P[0];for(const o of AI_P)if(o.t/o.life>q.t/q.life)q=o}
+  q.on=1;q.k=k;q.x=x;q.y=y;q.vx=vx;q.vy=vy;q.life=life;q.t=0;q.sz=sz;q.c=c;q.g=g||0;q.ly=ly==null?1:ly;q.r=Math.random()*6;q.vr=(Math.random()-.5)*12;q.dr=dr||0;return q}
+function AI_upd2(dt){for(const q of AI_P){if(!q.on)continue;q.t+=dt;if(q.t>=q.life){q.on=0;continue}q.vy+=q.g*dt;if(q.dr){const d=Math.exp(-q.dr*dt);q.vx*=d;q.vy*=d}q.x+=q.vx*dt;q.y+=q.vy*dt;q.r+=q.vr*dt}}
+function AI_star(x,y,r){ctx.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,rr2=i%2?r*.38:r;ctx.lineTo(x+Math.cos(a)*rr2,y+Math.sin(a)*rr2)}ctx.closePath();ctx.fill()}
+function AI_draw2(layer){ctx.save();for(const q of AI_P){if(!q.on||q.ly!==layer)continue;const k=q.t/q.life,a=1-k;
+    if(q.k==='foot'){ctx.globalAlpha=.32*Math.min(1,a*2.2);ctx.fillStyle=q.c;AI_ell0(q.x,q.y,q.sz*1.4,q.sz*.55,0)}
+    else if(q.k==='puff'){ctx.globalAlpha=.75*a;ctx.fillStyle=q.c;AI_ell0(q.x,q.y,q.sz*(1+k*1.4),q.sz*(1+k*1.4)*(layer?1:.55),0)}
+    else if(q.k==='chunk'){ctx.globalAlpha=Math.min(1,a*2);ctx.fillStyle='#f8fbff';AI_ell0(q.x,q.y,q.sz,q.sz,0);ctx.strokeStyle='rgba(60,80,120,.55)';ctx.lineWidth=1;ctx.stroke()}
+    else if(q.k==='ring'){ctx.globalAlpha=.8*a;ctx.strokeStyle='#f8fbff';ctx.lineWidth=2.5*a+.5;ctx.beginPath();ctx.ellipse(q.x,q.y,q.sz*(.4+k*1.6),q.sz*(.4+k*1.6)*.45,0,0,Math.PI*2);ctx.stroke()}
+    else if(q.k==='heart'){ctx.globalAlpha=Math.min(1,a*1.6);ctx.fillStyle=q.c;ctx.font=`${Math.round(q.sz*(.8+.4*Math.min(1,k*5)))}px serif`;ctx.textAlign='center';ctx.fillText('♥',q.x+Math.sin(q.t*5+q.r)*4,q.y)}
+    else if(q.k==='conf'){ctx.globalAlpha=Math.min(1,a*2);ctx.fillStyle=q.c;ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.r);ctx.scale(1,Math.cos(q.r*1.7));ctx.fillRect(-q.sz,-q.sz*.5,q.sz*2,q.sz);ctx.restore()}
+    else if(q.k==='z'){ctx.globalAlpha=Math.min(1,a*1.8,k*6);ctx.font=`800 ${Math.round(q.sz*(.7+k*.6))}px Nunito, system-ui, sans-serif`;ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(18,20,28,.55)';const zx=q.x+Math.sin(q.t*3)*5;ctx.strokeText('z',zx,q.y);ctx.fillStyle='#e8f1ff';ctx.fillText('z',zx,q.y)}
+    else if(q.k==='crumb'){ctx.globalAlpha=Math.min(1,a*3);ctx.fillStyle=q.c;ctx.fillRect(q.x-q.sz/2,q.y-q.sz/2,q.sz,q.sz)}
+    else if(q.k==='star'){ctx.globalAlpha=Math.min(1,a*2);ctx.fillStyle=q.c;AI_star(q.x,q.y,q.sz*(k<.3?k/.3:1)*(1-.3*k))}}
+  ctx.restore();ctx.textAlign='left'}
+const AI_SNOWY={hill:1,pond:1,yard:1};
+/* effect spawner: 2D particles + their 3D twins (sprites) */
+function AI_fx(kind,st,arg){const s=st.s||1,d=st.dir||1,hx=st.x+d*8*s,hy=st.y-78*s,bx=st.x+d*27*s,by=st.y-68*s;const is3=typeof w3Active==='function'&&w3Active();
+  if(kind==='hearts'){for(let i=0;i<(arg||3);i++)AI_sp('heart',st.x+(Math.random()-.5)*26*s,hy-12*s,(Math.random()-.5)*14,-34-Math.random()*22,1.3,14+Math.random()*5,['#ff5d8f','#ff7aa8','#e5484d'][i%3],0,1);if(is3)AI3_char(st,'heart',arg||3)}
+  else if(kind==='confetti'){const C=['#e5484d','#ffd068','#5fd0b8','#7aa8ff','#ff6ad5','#f4f7fb'];for(let i=0;i<22;i++){const a=-Math.PI/2+(Math.random()-.5)*2.2,v=120+Math.random()*130;AI_sp('conf',hx,hy-10*s,Math.cos(a)*v,Math.sin(a)*v,1.3+Math.random()*.5,3+Math.random()*2,C[i%C.length],260,1,1.6)}if(is3)AI3_char(st,'conf',22)}
+  else if(kind==='z'){AI_sp('z',hx+d*10*s,hy-8*s,d*10+Math.random()*6,-26,1.5,15*s,'#e8f1ff',0,1);if(is3)AI3_char(st,'z',1)}
+  else if(kind==='breath'){for(let i=0;i<3;i++)AI_sp('puff',bx+d*3,by+2,d*(26+i*10),-6-i*3,.9,3+i,'rgba(225,238,255,.95)',0,1,1.5);if(is3)AI3_char(st,'breath',3)}
+  else if(kind==='steam'){for(let i=0;i<3;i++)AI_sp('puff',bx-d*2+(i-1)*3,by-6,(Math.random()-.5)*8,-22-i*6,1.1,2.6+i,'rgba(255,255,255,.9)',0,1,.8);if(is3)AI3_char(st,'steam',3)}
+  else if(kind==='crumbs'){for(let i=0;i<4;i++)AI_sp('crumb',bx,by+4,d*(10+Math.random()*30),-40-Math.random()*40,.7,2+Math.random()*1.6,['#c9904f','#e0b070','#9a6b3c'][i%3],520,1);if(is3)AI3_char(st,'crumb',4)}
+  else if(kind==='spark'){for(let i=0;i<5;i++){const a=Math.random()*Math.PI*2;AI_sp('star',hx+Math.cos(a)*16*s,hy-6*s+Math.sin(a)*12*s,Math.cos(a)*30,Math.sin(a)*30-20,.7,6+Math.random()*4,'#ffe27a',0,1,2)}if(is3)AI3_char(st,'star',5)}
+  else if(kind==='spark5'){const tg=arg,mx=tg?(st.x+tg.x)/2:st.x+d*30*s,my=st.y-104*s;for(let i=0;i<8;i++){const a=i/8*Math.PI*2;AI_sp('star',mx,my,Math.cos(a)*70,Math.sin(a)*70,.55,7,'#ffe27a',0,1,4)}AI_sp('ring',mx,my,0,0,.4,26,'#fff',0,1);if(is3)AI3_pt(mx,my,104*s,'star',8)}
+  else if(kind==='scoop'){if(!AI_SNOWY[room]&&room!=='city'&&room!=='boardwalk')return;for(let i=0;i<4;i++)AI_sp('puff',st.x+d*20*s+(Math.random()-.5)*10,st.y-2,(Math.random()-.5)*30,-20-Math.random()*20,.5,3,'rgba(255,255,255,.95)',90,1);try{if(typeof nz==='function')nz(.09,{type:'lowpass',f:1200,f2:400,v:.035})}catch(e){}}}
+
+/* ---------- 3D twins: pooled sprites in the W3 scene (sprites are skipped by the SSAO normal pass) ---------- */
+const AI3={sp:[],tex:null,room:null,last:0,dt:1/60,q:null,v:null,down:null};
+function AI3_texs(){if(AI3.tex)return AI3.tex;const mk=draw=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');draw(g);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t};
+  AI3.tex={dot:mk(g=>{const r=g.createRadialGradient(32,32,0,32,32,30);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.55,'rgba(255,255,255,.85)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)}),
+    heart:mk(g=>{g.fillStyle='#fff';g.font='54px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('♥',32,36)}),
+    star:mk(g=>{g.fillStyle='#fff';g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?11:30;g.lineTo(32+Math.cos(a)*r,32+Math.sin(a)*r)}g.closePath();g.fill()}),
+    z:mk(g=>{g.font='800 50px Nunito, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='#12141c';g.strokeText('z',32,34);g.fillStyle='#fff';g.fillText('z',32,34)}),
+    sq:mk(g=>{g.fillStyle='#fff';g.fillRect(14,22,36,20)})};return AI3.tex}
+function AI3_spawn(tk,x,y,z,vx,vy,vz,life,size,col,g,drag){if(!W3.scene||!window.THREE)return;const tx=AI3_texs();let s=null;for(const q of AI3.sp)if(q.userData.l<=0){s=q;break}
+  if(!s){if(AI3.sp.length>=140)return;s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx.dot,transparent:true,depthWrite:false}));s.userData.keep=1;s.renderOrder=5;W3.scene.add(s);AI3.sp.push(s)}
+  if(s.parent!==W3.scene)W3.scene.add(s);const u=s.userData;u.l=life;u.L=life;u.v=[vx,vy,vz];u.g=g||0;u.dr=drag||0;u.sz=size;u.r=Math.random()*6;
+  s.material.map=tx[tk]||tx.dot;s.material.color.set(col||'#ffffff');s.material.rotation=tk==='sq'?u.r:0;s.position.set(x,y,z);s.scale.setScalar(size);s.visible=true}
+function AI3_upd(dt){if(AI3.room!==room){AI3.room=room;for(const s of AI3.sp){s.userData.l=0;s.visible=false}}
+  for(const s of AI3.sp){const u=s.userData;if(u.l<=0)continue;u.l-=dt;if(u.l<=0){s.visible=false;continue}const k=1-u.l/u.L;u.v[1]-=u.g*dt;if(u.dr){const d=Math.exp(-u.dr*dt);u.v[0]*=d;u.v[1]*=d;u.v[2]*=d}
+    s.position.x+=u.v[0]*dt;s.position.y+=u.v[1]*dt;s.position.z+=u.v[2]*dt;s.material.opacity=Math.min(1,(1-k)*2);const grow=s.material.map===AI3.tex.dot?(1+k*1.2):(k<.15?k/.15:1);s.scale.setScalar(u.sz*grow);if(s.material.map===AI3.tex.sq){u.r+=dt*8;s.material.rotation=u.r}}}
+function AI3_char(st,kind,n){const e=W3.models&&W3.models.get(st.key);if(!e)return;const o=e.obj,yaw=o.rotation.y,fx=Math.sin(yaw),fz=Math.cos(yaw),X=o.position.x,Y=o.position.y,Z=o.position.z;
+  if(kind==='heart')for(let i=0;i<n;i++)AI3_spawn('heart',X+(Math.random()-.5)*.6,Y+2.6,Z+(Math.random()-.5)*.4,(Math.random()-.5)*.3,.9+Math.random()*.4,0,1.3,.34,['#ff5d8f','#ff7aa8','#e5484d'][i%3]);
+  else if(kind==='conf'){const C=['#e5484d','#ffd068','#5fd0b8','#7aa8ff','#ff6ad5','#f4f7fb'];for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=1+Math.random()*1.6;AI3_spawn('sq',X,Y+2.4,Z,Math.cos(a)*v,3+Math.random()*2.4,Math.sin(a)*v,1.4+Math.random()*.4,.16,C[i%C.length],6.5,1.2)}}
+  else if(kind==='z')AI3_spawn('z',X+fx*.3,Y+2.6,Z+fz*.3,fx*.25,.5,fz*.25,1.6,.38,'#e8f1ff');
+  else if(kind==='breath')for(let i=0;i<n;i++)AI3_spawn('dot',X+fx*.75,Y+1.75,Z+fz*.75,fx*(.6+i*.2),.05,fz*(.6+i*.2),.9,.16+i*.04,'#e1eeff',0,1.4);
+  else if(kind==='steam')for(let i=0;i<n;i++)AI3_spawn('dot',X+fx*.7+(i-1)*.06,Y+1.9,Z+fz*.7,0,.45+i*.12,0,1.1,.14+i*.03,'#ffffff',0,.6);
+  else if(kind==='crumb')for(let i=0;i<n;i++)AI3_spawn('sq',X+fx*.7,Y+1.7,Z+fz*.7,fx*.5+(Math.random()-.5)*.6,1+Math.random(),fz*.5+(Math.random()-.5)*.6,.7,.08,['#c9904f','#e0b070','#9a6b3c'][i%3],9);
+  else if(kind==='star')for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2;AI3_spawn('star',X+Math.cos(a)*.5,Y+2.3+Math.random()*.4,Z+Math.sin(a)*.5,Math.cos(a)*.5,.4,Math.sin(a)*.5,.7,.24,'#ffe27a',0,2)}}
+function AI3_pt(x2,y2,hpx,kind,n){if(!W3.M)return;const X=W3.M.X(x2),Z=W3.M.Z(y2),Y=hpx*.027;for(let i=0;i<n;i++){const a=i/n*Math.PI*2;AI3_spawn(kind==='star'?'star':'dot',X,Y,Z,Math.cos(a)*1.6,Math.sin(a)*1.2,Math.sin(a)*.6,.55,.24,kind==='star'?'#ffe27a':'#f8fbff',0,3)}}
+
+/* ---------- 2D: wrap drawPenguin (only in the main render, only outside the cabin) ---------- */
+const AI_ell0=ell;
+/* draw-time hooks inside the original drawPenguin: flipper angle, far flipper, eyes, blush, hop shadow */
+ell=function(x,y,rx,ry,r){const c=AI.cur;if(c===null)return AI_ell0(x,y,rx,ry,r);
+  if(x===0&&y===12&&rx===5&&ry===15){if(c.aw>0)ctx.rotate(c.ad);AI_ell0(0,12,5,15);if(c.ball&&c.ballR){ctx.save();ctx.fillStyle=c.ball===2?'#6e7380':'#f8fbff';AI_ell0(0,27,4.6,c.ball===2?3.4:4.6,0);ctx.strokeStyle=INK;ctx.lineWidth=1.4;ctx.stroke();ctx.restore()}
+    if(c.item&&c.itemR)AI_mug2();return}
+  if(x===-7&&y===-1&&rx===8&&ry===3.5){if(c.lw>0){const fs=ctx.fillStyle;ctx.save();ctx.fillStyle=c.back;ctx.translate(3,-47);ctx.rotate(c.la);AI_ell0(0,12,4.6,14.5,0);ctx.strokeStyle='rgba(18,20,28,.55)';ctx.lineWidth=1.4;ctx.stroke();
+      if(c.ball&&!c.ballR){ctx.fillStyle=c.ball===2?'#6e7380':'#f8fbff';AI_ell0(0,26,4.6,4.6,0);ctx.strokeStyle=INK;ctx.stroke()}if(c.item&&!c.itemR)AI_mug2();ctx.restore();ctx.fillStyle=fs}return AI_ell0(x,y,rx,ry,r)}
+  if(x===8&&y===-74&&rx===2.6&&ry===2.6){const e=c.eye;if(e===1||e===2){ctx.save();ctx.strokeStyle='#141820';ctx.lineWidth=1.8;ctx.lineCap='round';ctx.beginPath();if(e===1){ctx.moveTo(5.3,-74.2);ctx.quadraticCurveTo(8,-72.2,10.7,-74.2)}else{ctx.moveTo(5.3,-73);ctx.quadraticCurveTo(8,-77,10.7,-73)}ctx.stroke();ctx.restore();return}
+    return AI_ell0(8+c.lx,-74+c.ly,e===3?3.3:2.6,e===3?3.3:2.6)}
+  if((x===8.9&&y===-75&&rx===1)||(x===7.3&&y===-73.2&&rx===.45)){if(c.eye===1||c.eye===2)return;return AI_ell0(x+c.lx,y+c.ly,rx,ry,r)}
+  if(x===7&&y===-66&&rx===4.2){AI_ell0(x,y,rx,ry,r);if(c.blush>0){const ga=ctx.globalAlpha;ctx.globalAlpha=ga*c.blush*.55;ctx.fillStyle='#ff5d86';AI_ell0(7,-65.5,5.2,2.9,0);ctx.globalAlpha=ga}return}
+  if(x===0&&y===0&&rx===ry&&c.hp>.5&&Math.abs(rx-26*c.s)<.01){ctx.translate(0,c.hp/(.28*c.sy));const k=1/(1+c.hp/45);ctx.scale(k,k);return AI_ell0(x,y,rx,ry,r)}
+  return AI_ell0(x,y,rx,ry,r)};
+function AI_mug2(){ctx.save();ctx.fillStyle='#b8344a';rr(-5,21,11,12,2);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#7a4a2a';AI_ell0(.5,21.5,4.6,1.5,0);ctx.restore()}
+/* map the shared arm pose to a 2D profile flipper rotation (the side-raise reads as slightly forward) */
+function AI_a2d(e,az){const se=Math.sin(e),dy=-Math.cos(e),dz=se*Math.sin(az)+.55*Math.abs(se*Math.cos(az))*Math.max(0,Math.min(1,1+az*2));return Math.atan2(-dz,-dy)}
+const AI_wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const AI_C={aw:0,ad:0,lw:0,la:0,back:'#1f2430',eye:0,lx:0,ly:0,blush:0,hp:0,s:1,sy:1,ball:0,ballR:1,item:0,itemR:1};
+const AI_BACK={adelie:'#1f2430',gentoo:'#2a303c',chinstrap:'#343a48',emperor:'#28323f',rockhopper:'#1d2130'};
+const AI_GEN=AI_newSt('gen','gen',null);
+function AI_who2(x,y,o){if(x===P.x&&y===P.y&&o.sp===S.sp&&!o.name)return AI.me;
+  if(o.name&&o.room===room&&o.x===x&&o.y===y)return o.AI_s||(o.AI_s=AI_newSt('bot:'+o.name,'bot',o));
+  for(const[peer,r]of remotes)if(r.x===x&&r.y===y)return r.AI_s||(r.AI_s=AI_newSt('rem:'+peer,'rem',r));
+  if(typeof PR!=='undefined'&&PR&&x===PR.x&&y===PR.y)return PR.AI_s||(PR.AI_s=AI_newSt('partner','pr',PR));
+  return null}
+const AI_INF={mv:false,sit:null,ds:0,skate:false,held:null,bub:'',bt:0,slide:null,special:null};
+function AI_info(st,o){const I=AI_INF;I.special=null;I.held=null;I.slide=null;
+  if(st.kind==='me'){I.mv=!!P.moving;I.sit=P.sit||null;I.ds=P.dance>0?(P.ds||1):0;I.skate=!!P.skate;I.held=(typeof held!=='undefined'&&held&&!(P.sit&&P.sit.lie)&&!P.act)?held:null;I.bub=P.bubble||'';I.bt=P.bt||0;I.slide=P.slide||null}
+  else if(st.kind==='rem'){const r=st.ref,p=r.p||{};I.mv=!!r.moving;I.sit=p.st?1:null;I.ds=(p.d||0)>Date.now()?([1,2,3].includes(p.ds)?p.ds:1):0;I.skate=false;I.bub=r.bubble||'';I.bt=r.bt||0;
+    const g=p.g;if(g&&g.i&&g.i!==st.gi&&typeof g.k==='string'&&AI_G[g.k]){const first=st.gi===0&&st.lt<0;st.gi=g.i;if(!first)AI_gest(st,g.k,null)}}
+  else{const b=o||st.ref||{};I.mv=!!b.moving;I.sit=b.sit||null;I.ds=b.dance?(b.dance===true?1:+b.dance||1):0;I.skate=!!b.skate;const rb=st.ref||b;I.bub=rb.bubble||'';I.bt=rb.bt||0}
+  if(o&&o.dance&&!I.ds)I.ds=o.dance===true?1:+o.dance||1;
+  return I}
+const AI_dp0=drawPenguin;
+drawPenguin=function(x,y,s,o){
+  if(!AI.inR||ctx!==AI.rctx||!o||!AI_ok2())return AI_dp0.apply(this,arguments);
+  let st=AI_who2(x,y,o),gen=false;
+  if(!st){st=AI_GEN;gen=true}
+  let p;try{
+    if(gen){st.seed=(x*.0137+y*.0071)%10;st.lt=-1;const I=AI_INF;I.mv=!!o.moving;I.sit=o.sit||null;I.ds=0;I.skate=false;I.held=null;I.bub='';I.bt=0;I.slide=null;I.special=null;
+      if(room==='cafe'&&y===300&&o.apron&&o.sp==='emperor'&&typeof brew!=='undefined'){I.special=(pp,t)=>{if(!brew)return;const b=brew.t;if(b>.6&&b<2.8){AI_A(pp.R,1.45+.28*Math.sin(b*7),1.5,AI_seg(b,.6,.8)*(1-AI_seg(b,2.6,2.8)));pp.headP=.1;pp.lean+=.04}else if(b>=2.8){AI_A(pp.R,1.45,1.45,AI_bump(b,2.8,3.4));pp.eye=2}}}
+      st.g=null;st.sitOn=!!I.sit;st.dsOn=false;p=AI_pose(st,I,false)}
+    else{st.x=x;st.y=y;st.s=s;const I=AI_info(st,o);p=AI_pose(st,I,false);
+      /* walking: squash/stretch + slight lean, in step with the waddle; footprints + puffs in snow rooms */
+      if(I.mv&&!I.skate&&!I.ds&&!I.sit){const w=Math.abs(Math.sin(T*14+x*.01));p.hop+=2.5*w*AI_K;p.sy*=1+.05*(w-.45)*AI_K;p.sx*=1-.03*(w-.45)*AI_K;p.lean+=.06}
+      if(I.mv&&!I.skate&&!I.ds){const n=Math.floor((T*14+x*.01)/Math.PI);if(n!==st.stepN){st.stepN=n;st.stepF=-st.stepF||1;if(AI_SNOWY[room]){AI_sp('foot',x+st.stepF*5*s,y+1,0,0,4.5,4*s,'rgb(110,135,175)',0,0);if(Math.random()<.7)AI_sp('puff',x+st.stepF*6*s,y,(Math.random()-.5)*16,-8-Math.random()*8,.55,2.6*s,'rgba(255,255,255,.9)',0,0,2)}}}}
+  }catch(e){if(!AI.err){AI.err=1;console.warn('anim_island pose',e)}return AI_dp0.apply(this,arguments)}
+  /* facing: me keeps P.dir (the old spin flip is replaced by the real spin), pose may face a target, remotes send `dr` */
+  const sv={dir:o.dir,dance:o.dance};let dir=o.dir<0?-1:1;
+  if(st===AI.me&&P.dance>0)dir=P.dir<0?-1:1;
+  if(st.kind==='rem'&&!o.moving){const dr=st.ref.p&&st.ref.p.dr;if(dr===1||dr===-1)dir=dr}
+  if(p.faceDir)dir=p.faceDir;
+  if(!gen){if(st.lastDir&&dir!==st.lastDir&&!AI_INF.ds)st.turnT=T;st.lastDir=dir;const tk=(T-st.turnT)/.17;if(tk>=0&&tk<1)p.sx*=.7+.3*AI_out(tk);st.dir=dir}
+  const own=!gen&&(o.dance||AI_INF.ds);
+  const c=AI_C,back=(/^#[0-9a-f]{6}$/i.test(o.tint||'')?o.tint:AI_BACK[o.sp||'adelie']||'#1f2430');
+  const a0=o.moving?.35+Math.sin(T*14)*.25:.25;
+  c.aw=p.R.w;c.ad=p.R.w>0?AI_wrap(AI_a2d(p.R.e,p.R.az)-a0)*Math.min(1,p.R.w):0;c.lw=p.L.w;c.la=p.L.w>0?.25+AI_wrap(AI_a2d(p.L.e,p.L.az)-.25)*Math.min(1,p.L.w):.25;
+  c.back=back;c.eye=p.eye;c.lx=p.lx;c.ly=p.ly;c.blush=p.blush;c.hp=Math.max(0,p.hop*s);c.s=s;c.sy=p.sy;c.ball=p.ball;c.ballR=p.ballR;c.item=p.item;c.itemR=p.itemR;
+  ctx.save();
+  try{ctx.translate(x+(p.dx*dir+p.sx2)*s,y-p.hop*s);if(p.lean)ctx.rotate(p.lean*dir*AI_K);let sx=p.sx;if(p.spin){const cs=Math.cos(p.spin);sx*=Math.sign(cs||1)*Math.max(.08,Math.abs(cs))}ctx.scale(sx,p.sy);ctx.translate(-x,-y);
+    if(own)o.dance=0;o.dir=dir;AI.cur=c;AI_dp0.call(this,x,y,s,o)}
+  finally{AI.cur=null;o.dance=sv.dance;o.dir=sv.dir;ctx.restore()}};
+/* the held mug/plate follows the body and lifts smoothly to the beak (instead of snapping) */
+const AI_HP={};
+const AI_mug0=drawMug;
+drawMug=function(x,y,s,dir,h){if(!AI.inR||ctx!==AI.rctx||!AI_ok2()||x!==P.x||y!==P.y||!h)return AI_mug0.apply(this,arguments);
+  const p=AI.me.p,d=dir<0?-1:1,k=p.mugK,ph=h.t%6;for(const key in AI_HP)delete AI_HP[key];Object.assign(AI_HP,h);if(ph>4.6)AI_HP.t=h.t-ph+4.5;
+  const mx=x+d*24*s,my=y-34*s;ctx.save();
+  try{ctx.translate(x+p.dx*d*s+p.sx2*s,y-p.hop*s);if(p.lean)ctx.rotate(p.lean*d*AI_K);ctx.scale(p.sx,p.sy);ctx.translate(-x,-y);
+    const food=!!h.food;ctx.translate(mx+d*(food?-1:-4)*s*k,my-(food?24:28)*s*k-(food?3*p.bite*s:0));ctx.rotate((food?-.18:-.55)*k*d);ctx.translate(-mx,-my);AI_mug0.call(this,x,y,s,dir,AI_HP)}
+  finally{ctx.restore()}};
+/* render bookkeeping + ground layer (footprints) + front layer (hearts, confetti, sparkles…) */
+const AI_render0=render;render=function(){AI.inR=true;AI.rctx=ctx;try{return AI_render0.apply(this,arguments)}finally{AI.inR=false}};
+const AI_extras0=drawExtras;drawExtras=function(){const r=AI_extras0.apply(this,arguments);if(AI.inR&&ctx===AI.rctx&&AI_ok2())try{AI_draw2(0)}catch(e){}return r};
+const AI_overlay0=overlay;overlay=function(){if(AI.inR&&ctx===AI.rctx&&AI_ok2()){try{AI_draw2(1);
+      /* social hearts (hearts()) were only drawn for players with a pet */
+      if(!S.pet&&typeof PETR!=='undefined'&&PETR.hearts&&PETR.hearts.length){ctx.save();ctx.font='14px serif';for(const h of PETR.hearts){if(h.t<0)continue;ctx.fillStyle=`rgba(229,72,77,${Math.max(0,1-h.t)})`;ctx.fillText('♥',h.x,h.y-h.t*h.v*2)}ctx.restore()}}catch(e){}}
+  return AI_overlay0.apply(this,arguments)};
+
+/* ---------- island 3D (W3): rig shoulders once, then apply the same pose ---------- */
+function AI_rig(ob){const u=ob.userData;if(u.AI_rig!==undefined)return u.AI_rig;const fl=u.fl;if(!fl||fl.length<2||!window.THREE){u.AI_rig=null;return null}
+  const pv=[];for(let i=0;i<2;i++){const f=fl[i],s=i?1:-1,par=f.parent||ob,g=new THREE.Group();g.position.set(s*.58,1.22,0);par.add(g);f.position.set(f.position.x-s*.58,f.position.y-1.22,f.position.z);g.add(f);
+    const ball=sph(.15,'#f8fbff',s*.05,-.5,.05);ball.visible=false;ball.castShadow=false;g.add(ball);g.userData.ball=ball;
+    const mug=new THREE.Group();mug.add(cyl(.11,.1,.22,'#b8344a',0,0,0));mug.add(cyl(.085,.085,.02,'#7a4a2a',0,.11,0));mug.position.set(s*.05,-.52,.08);mug.visible=false;g.add(mug);g.userData.mug=mug;pv.push(g)}
+  u.AI_rig=pv;u.AI_eyes=[];if(u.head)u.head.children.forEach(m=>{if(m.userData&&m.userData.eye)u.AI_eyes.push(m)});return pv}
+function AI_apply3(e,st,opt){const ob=e.obj,p=st.p,rig=AI_rig(ob),u=ob.userData;if(!window.THREE)return;
+  if(!AI3.q){AI3.q=new THREE.Quaternion();AI3.v=new THREE.Vector3();AI3.down=new THREE.Vector3(0,-1,0)}
+  ob.rotation.order='YXZ';
+  /* facing: optional target, smoothed turning */
+  let yaw=ob.rotation.y;if(p.faceX!=null&&W3.M)yaw=Math.atan2(W3.M.X(p.faceX)-ob.position.x,W3.M.Z(p.faceY)-ob.position.z);
+  if(st.yaw3==null||Math.abs(st.px3-ob.position.x)+Math.abs(st.pz3-ob.position.z)>2)st.yaw3=yaw;else st.yaw3+=AI_wrap(yaw-st.yaw3)*Math.min(1,AI3.dt*13);st.px3=ob.position.x;st.pz3=ob.position.z;
+  const ry=st.yaw3;e.face=p.faceX!=null?yaw:e.face;ob.rotation.y=ry+p.spin;
+  const fx=Math.sin(ry),fz=Math.cos(ry);let dx3=p.dx*.027;if(p.faceX!=null&&W3.M){const d3=Math.hypot(W3.M.X(p.faceX)-ob.position.x,W3.M.Z(p.faceY)-ob.position.z);dx3=Math.min(dx3,Math.max(0,(d3-1.3)/2))}
+  const sx3=p.sx2*.027;ob.position.x+=fx*dx3+fz*sx3;ob.position.z+=fz*dx3-fx*sx3;ob.position.y+=p.hop*.027;
+  ob.rotation.x+=p.lean*AI_K;ob.rotation.z+=p.roll;ob.scale.x*=p.sx;ob.scale.z*=p.sx;ob.scale.y*=p.sy;
+  /* show one-flipper gestures on the side facing the camera (unless that flipper holds a mug) */
+  let swap=false;if(W3.cam&&!(st.kind==='me'&&typeof held!=='undefined'&&held)){const cx=W3.cam.position.x-ob.position.x,cz=W3.cam.position.z-ob.position.z;swap=cx*Math.cos(ry)-cz*Math.sin(ry)<0}
+  if(rig){for(let i=0;i<2;i++){const a=(swap?!i:i)?p.R:p.L,pv=rig[i],s=i?1:-1;if(a.w>.001){const e2=Math.min(3,a.e),se=Math.sin(e2);AI3.v.set(s*se*Math.cos(a.az),-Math.cos(e2),se*Math.sin(a.az)).normalize();
+        AI3.q.setFromUnitVectors(AI3.down,AI3.v);pv.quaternion.set(0,0,0,1).slerp(AI3.q,Math.min(1,a.w));const f=u.fl[i];if(f)f.rotation.x*=1-Math.min(1,a.w)}else pv.quaternion.set(0,0,0,1);
+      const j=swap?1-i:i;pv.userData.ball.visible=!!p.ball&&(p.ballR?j===1:j===0);if(pv.userData.ball.visible)pv.userData.ball.material.color.set(p.ball===2?'#6e7380':'#f8fbff');pv.userData.mug.visible=!!p.item&&(p.itemR?j===1:j===0)}}
+  const hd=u.head;if(hd){hd.rotation.x=p.headP;hd.rotation.y+=p.headY;if(u.AI_eyes)for(const m of u.AI_eyes){if(p.eye===1)m.scale.y=.12;else if(p.eye===2)m.scale.y=.38;if(p.eye===3)m.scale.x=m.scale.z=1.3,m.scale.y=1.3;else m.scale.x=m.scale.z=1}}}
+function AI_st3(key){if(key==='me')return AI.me;
+  if(key.startsWith('bot:')){const n=key.slice(4);let b=AI.botMap&&AI.botMap.get(n);if(!b||b.name!==n){AI.botMap=new Map(bots.map(x=>[x.name,x]));b=AI.botMap.get(n)}if(!b)return null;return b.AI_s||(b.AI_s=AI_newSt(key,'bot',b))}
+  if(key.startsWith('rem:')){const r=remotes.get(key.slice(4));if(!r)return null;return r.AI_s||(r.AI_s=AI_newSt(key,'rem',r))}
+  if(key==='partner'&&typeof PR!=='undefined'&&PR)return PR.AI_s||(PR.AI_s=AI_newSt('partner','pr',PR));return null}
+const AI_cw0=charW3;
+charW3=function(key,o,x,y,opt={}){
+  if(!opt||opt.kind||!W3.M)return AI_cw0.apply(this,arguments);
+  const st=AI_st3(key);if(!st)return AI_cw0.apply(this,arguments);
+  const lie=opt.sit&&opt.sit.lie,skate=opt.skate||(key==='me'&&P.skate),coin=key==='me'&&typeof COIN3!=='undefined'&&COIN3;
+  let ds=opt.dance?(opt.dance===true?1:+opt.dance||1):0;if(key==='me'&&P.dance>0)ds=P.ds||1;if(st.kind==='rem'){const p=st.ref.p||{};if(ds&&[1,2,3].includes(p.ds))ds=p.ds}
+  /* bots you talk to turn to face you */
+  let opt2=opt;if(st.kind==='bot'&&st.ref&&T-(st.ref.AI_greet||-99)<9&&!st.ref.moving&&W3.M){const me=W3.models.get('me');if(me)opt2={...opt,face:Math.atan2(me.obj.position.x-W3.M.X(x),me.obj.position.z-W3.M.Z(y))}}
+  if(ds&&!lie&&!skate)opt2={...opt2,dance:0};
+  const e=AI_cw0.call(this,key,o,x,y,opt2);if(!e||!e.obj||lie||skate||coin)return e;
+  try{st.x=x;st.y=y;st.s=typeof sc==='function'?sc(y):1;const I=AI_info(st,null);I.ds=ds;if(st.kind==='rem'){const p=st.ref.p||{};I.sit=p.st?1:null}
+    if(key==='me'){I.mv=!!P.moving;I.sit=opt.sit||null}else if(opt.sit)I.sit=opt.sit;if(opt.moving!=null&&key!=='me')I.mv=I.mv||!!opt.moving;
+    const p=AI_pose(st,I,true);
+    /* walking squash/stretch + lean, phase-locked to the existing 3D bounce */
+    const ob=e.obj;const mv=I.mv||Math.abs((st.wx??x)-x)+Math.abs((st.wy??y)-y)>.1;st.wx=x;st.wy=y;
+    if(mv&&!I.sit&&!ds){const t=performance.now()/1000,ph=(x*.37+y*.11),k=Math.abs(Math.sin(t*12+ph));p.sy*=1+.07*(k-.4)*AI_K;p.sx*=1-.035*(k-.4)*AI_K;p.lean+=.1}
+    AI_apply3(e,st,opt)}catch(err){if(!AI.err){AI.err=1;console.warn('anim_island 3D',err)}}
+  return e};
+const AI_cws0=charsW3;charsW3=function(){const now=performance.now();AI3.dt=Math.min(.05,Math.max(0,(now-(AI3.last||now))/1000));AI3.last=now;const r=AI_cws0.apply(this,arguments);try{AI3_upd(AI3.dt)}catch(e){}return r};
+/* held mug / plate in 3D: smooth lift to the beak with the flipper */
+if(typeof heldW3==='function'){const AI_hw0=heldW3;heldW3=function(){const r=AI_hw0.apply(this,arguments);try{if(!held||typeof H3==='undefined')return r;const food=!!held.food,o=food?H3.plate:H3.mug;if(!o||!o.visible)return r;
+    const k=AI.me.p.mugK,b=AI.me.p.bite||0;o.position.set(.62-.37*k,1.05+.67*k+(food?.05*b:0),.42+.13*k+(food?.08*b:0));o.rotation.set(food?-.25*k:-.9*k,0,0)}catch(e){}return r}}
+
+/* ---------- triggers: emotes, social, held items, hats, pets, fountain, rooms, snowballs ---------- */
+const AI_EMO={'👋':'wave','😄':'happy','😍':'love','😮':'wow','❄️':'shiver','☕':'cocoa','🎉':'party','💤':'sleep'};
+function AI_tick(dt){AI_upd2(dt);
+  if(!S||typeof S!=='object')return;
+  if(!S.pet&&typeof PETR!=='undefined'&&PETR.hearts&&PETR.hearts.length)PETR.hearts=PETR.hearts.filter(h=>(h.t+=dt)<1);
+  const me=AI.me;
+  try{const a=actNow();if(a&&a.kind==='emote'&&a.id!==AI.actId){AI.actId=a.id;const g=AI_EMO[a.k];if(g)AI_gest(me,g)}}catch(e){}
+  const h=typeof held!=='undefined'?held:null;if(h!==AI.held){if(h&&inGame&&!(me.g&&me.g.k==='give'))AI_gest(me,'receive');AI.held=h}
+  if(S.hat!==AI.hat){if(AI.hat!==undefined&&inGame)AI_gest(me,'hat');AI.hat=S.hat}
+  try{if(typeof wishFx!=='undefined'&&wishFx&&wishFx!==AI.wish){AI.wish=wishFx;AI_gest(me,'coin')}}catch(e){}
+  try{if(typeof PETR!=='undefined'&&PETR.anim&&PETR.anim.type==='pat'&&PETR.anim!==AI.pat){AI.pat=PETR.anim;AI_gest(me,'pat')}}catch(e){}
+  if(me.g&&P.moving&&me.g.k!=='enter')me.g=null;
+  /* release the snowball at the top of the wind-up */
+  const q=AI.thr;if(q&&T-q.t0>=.3){AI.thr=null;if(mode==='walk'&&room===q.room){const tx=P.tx,ty=P.ty,pend=P.pending,mv=Math.hypot(P.tx-P.x,P.ty-P.y)>3;AI_thr0(q.tx,q.ty);if(mv){P.tx=tx;P.ty=ty;P.pending=pend}}}}
+const AI_upd0=update;update=function(dt){AI_upd0.apply(this,arguments);try{AI_tick(dt)}catch(e){if(!AI.err){AI.err=1;console.warn('anim_island',e)}}};
+/* snowballs: scoop + wind-up first, the ball leaves the flipper ~0.3 s later */
+const AI_thr0=throwSnow;
+throwSnow=function(tx,ty){if(mode!=='walk'||room==='hq'||!inGame)return AI_thr0.apply(this,arguments);
+  if(AI.thr){const q=AI.thr;AI.thr=null;AI_thr0(q.tx,q.ty)}
+  P.tx=P.x;P.ty=P.y;P.sit=null;P.dance=0;P.dir=tx>P.x?1:-1;AI.thr={tx,ty,t0:T,room};AI_gest(AI.me,'throw')};
+/* bigger, chunkier snow impact */
+const AI_land0=landBall;landBall=function(b){const r=AI_land0.apply(this,arguments);try{if(AI_ok2()){for(let i=0;i<10;i++){const a=-Math.PI*(.1+.8*Math.random()),v=70+Math.random()*110;AI_sp('chunk',b.x1,b.y1,Math.cos(a)*v,Math.sin(a)*v,.6+Math.random()*.25,2+Math.random()*2.6,'#fff',480,1)}
+    for(let i=0;i<4;i++)AI_sp('puff',b.x1+(Math.random()-.5)*14,b.y1+(Math.random()-.5)*8,(Math.random()-.5)*40,-10-Math.random()*20,.6,4,'rgba(255,255,255,.95)',0,1,2);AI_sp('ring',b.x1,b.y1,0,0,.38,22,'#fff',0,1);
+    if(typeof w3Active==='function'&&w3Active()&&W3.M){const X=W3.M.X(b.x1),Z=W3.M.Z(b.y1+30);for(let i=0;i<12;i++){const a=Math.random()*Math.PI*2,v=1.2+Math.random()*1.6;AI3_spawn('dot',X,.45,Z,Math.cos(a)*v,2+Math.random()*2.2,Math.sin(a)*v,.6+Math.random()*.2,.16+Math.random()*.08,'#f8fbff',9,.5)}}}}catch(e){}return r};
+/* townsfolk greet you (hop + wave) and keep facing you while you chat */
+const AI_tb0=talkBot;talkBot=function(b){try{if(b){b.AI_greet=T;const st=b.AI_s||(b.AI_s=AI_newSt('bot:'+b.name,'bot',b));AI_gest(st,'greet',{o:P});b.dir=P.x>b.x?1:-1}}catch(e){}return AI_tb0.apply(this,arguments)};
+/* waddle-in hop when you arrive somewhere */
+const AI_enter0=onEnter;onEnter=function(){const r=AI_enter0.apply(this,arguments);try{AI.me.g=null;AI_gest(AI.me,'enter');AI.thr=null}catch(e){}return r};
+/* postcards: little "drop it in" reach */
+if(typeof openPost==='function'){const AI_post0=openPost;openPost=function(){try{if(inGame&&AI_ok2())AI_gest(AI.me,'post')}catch(e){}return AI_post0.apply(this,arguments)}}
+/* gestures + facing ride along in presence (old clients simply ignore the fields) */
+const AI_pres0=presObj;presObj=function(){const o=AI_pres0.apply(this,arguments);try{o.dr=P.dir<0?-1:1;const g=AI.me.g;if(g&&T-g.t0<g.d)o.g={k:g.k,i:g.id}}catch(e){}return o};
+/* social (v52): wave, gift, high five, hug play proper two-penguin animations on both screens */
+if(typeof socSend==='function'){const AI_ss0=socSend;socSend=function(to,k,x){try{const o=remotes.get(to);if(k==='wave')AI_gest(AI.me,'wave',{o});else if(k==='gift')AI_gest(AI.me,'give',{o})}catch(e){}return AI_ss0.apply(this,arguments)}}
+if(typeof SOC_REQ!=='undefined'){for(const k of['hi5','hug']){const R=SOC_REQ[k];if(!R||!R.fx)continue;const f0=R.fx;R.fx=function(o,n){try{AI_gest(AI.me,k,{o:o||null})}catch(e){}return f0.apply(this,arguments)}}}
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

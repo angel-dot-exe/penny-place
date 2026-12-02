@@ -1,0 +1,27 @@
+Kelpwick Cove on Netlify, with free multiplayer through Firebase
+
+1. Create the Firebase project (free "Spark" plan, no card needed)
+   - Go to https://console.firebase.google.com and click "Create a project".
+     Name it (e.g. kelpwick-cove). Google Analytics can be turned off.
+   - Left menu: Build > Authentication > Get started > Sign-in method > Anonymous > Enable > Save.
+   - Left menu: Build > Realtime Database > Create Database > pick a location > "Start in locked mode" > Enable.
+   - In Realtime Database, open the "Rules" tab, replace everything with the contents of
+     database.rules.json (in this folder), and click Publish.
+   - Gear icon > Project settings > "Your apps" > the </> (Web) icon > register the app (no hosting).
+     Copy the firebaseConfig values it shows.
+
+2. Paste the config
+   - Open firebase-config.js in this folder and fill in apiKey, authDomain, databaseURL, projectId, appId.
+     (databaseURL looks like https://kelpwick-cove-default-rtdb.<region>.firebasedatabase.app)
+   - Or paste the config to Claude and it will fill it in for you.
+
+3. Allow your Netlify address
+   - Firebase console > Authentication > Settings > Authorized domains > Add domain >
+     your-site-name.netlify.app
+
+4. Deploy
+   - Go to https://app.netlify.com/drop and drag this whole folder onto the page.
+
+What works online: everyone sees each other walking around, chat bubbles, dances,
+postcards, players-online count, friends' cabins you can visit, and "Save my progress online".
+Free-tier limits: 100 players connected at the same time, 1 GB stored, 10 GB downloaded per month.

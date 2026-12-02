@@ -6981,8 +6981,8 @@ function lwDraw(now){const g=LW.g,W=LW.W,H=LW.H,t=now/1000,{h,night,dusk}=lwSky(
   const vg=g.createLinearGradient(0,0,0,H);vg.addColorStop(0,'rgba(255,255,255,0)');vg.addColorStop(.85,'rgba(255,255,255,0)');vg.addColorStop(1,'rgba(235,242,255,.45)');g.fillStyle=vg;g.fillRect(0,0,W,H)}
 /* map Lantern Hill (2D x 0..960) onto the panorama, centred on the big back window */
 function lwWalkers(t){const list=[];const map=x=>((x/960)*LW.W*.62+LW.W*.19+LW.W)%LW.W;
-  for(const b of bots){if(b.room!=='hill')continue;list.push({key:'b:'+b.name,tx:map(b.x),y:226+Math.min(14,(b.y-395)/14),sp:b.sp,sc:b.scarf,hat:b.hat,tint:b.tint,name:b.name,moving:Math.hypot(b.tx-b.x,b.ty-b.y)>3,dance:b.dance?1:0})}
-  if(typeof remotes!=='undefined')for(const[pe,o]of remotes){const p=o.p||{};if(p.r!=='hill'||!p.n)continue;list.push({key:'p:'+pe,tx:map(o.x),y:226+Math.min(14,(o.y-395)/14),sp:SPECIES[p.sp]?p.sp:'adelie',sc:p.sc,hat:HATS[p.h]?p.h:'none',tint:p.t,name:String(p.n).slice(0,14),real:1,moving:o.moving,dance:(p.d||0)>Date.now()?1:0})}
+  for(const b of bots){if(b.room!==lwSrc())continue;list.push({key:'b:'+b.name,tx:map(b.x),y:226+Math.min(14,(b.y-395)/14),sp:b.sp,sc:b.scarf,hat:b.hat,tint:b.tint,name:b.name,moving:Math.hypot(b.tx-b.x,b.ty-b.y)>3,dance:b.dance?1:0})}
+  if(typeof remotes!=='undefined')for(const[pe,o]of remotes){const p=o.p||{};if(p.r!==lwSrc()||!p.n)continue;list.push({key:'p:'+pe,tx:map(o.x),y:226+Math.min(14,(o.y-395)/14),sp:SPECIES[p.sp]?p.sp:'adelie',sc:p.sc,hat:HATS[p.h]?p.h:'none',tint:p.t,name:String(p.n).slice(0,14),real:1,moving:o.moving,dance:(p.d||0)>Date.now()?1:0})}
   /* a passer-by now and then so the hill never feels empty */
   if(!LW.pass||LW.pass.x<-40||LW.pass.x>LW.W+40){if(!LW.passT||t>LW.passT){const R=Math.random;LW.pass={x:R()<.5?-30:LW.W+30,sp:Object.keys(SPECIES)[Math.floor(R()*5)],sc:['#3f7a5a','#4a90d9','#e0a63a','#b8344a'][Math.floor(R()*4)],hat:R()<.4?'beanie':'none'};LW.pass.v=LW.pass.x<0?26:-26;LW.passT=t+18+R()*20}}
   if(LW.pass&&LW.pass.x>=-40&&LW.pass.x<=LW.W+40){LW.pass.x+=LW.pass.v*.12;list.push({key:'pass',tx:LW.pass.x,y:232,sp:LW.pass.sp,sc:LW.pass.sc,hat:LW.pass.hat,moving:true,dir:LW.pass.v>0?1:-1,snap:1})}
@@ -6996,7 +6996,7 @@ function lwApply(){if(!V3.scene||!window.THREE)return;lwInit();
     const geo=n.geometry.clone();const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++){uv.setXY(i,uc-fw/2+uv.getX(i)*fw,.03+uv.getY(i)*.92)}uv.needsUpdate=true;
     n.geometry=geo;n.material=LW.mat;n.userData.lw=1})}
 const _decor3DLW=decor3D;decor3D=function(){_decor3DLW.apply(this,arguments);try{lwApply()}catch(e){console.warn('live windows failed',e)}};
-setInterval(()=>{if(typeof V3==='undefined'||!V3.open||!LW.cv)return;const now=performance.now();if(now-LW.last<90)return;LW.last=now;try{lwDraw(now);LW.tex.needsUpdate=true}catch(e){console.warn(e)}},45);
+
 
 
 /* ================= v58: ACT — one shared "what is my penguin doing right now" state for animations ================= */
@@ -8530,6 +8530,31 @@ const _use3DAC3=use3D;use3D=function(f){const from={x:V3.pos.x,z:V3.pos.z,dir:V3
 const _ptrUp3AC3=ptrUp3;ptrUp3=function(e){let f=null;try{const p=V3.ptr;if(p&&p.moved<=5&&!V3.decor&&!V3.drag)f=pickFurn(e)}catch(_){}_ptrUp3AC3.apply(this,arguments);
   try{if(f&&AC3_FRONT[f.k]!=null&&V3.target&&V3.target.then&&!V3.decor){const m=V3.fgroups.get(f);if(m){const ry=FURN[f.k].wall?0:m.rotation.y,d=FURN[f.k].wall?AC3_FRONT[f.k]:AC3_FRONT[f.k]+.95;const tx=m.position.x+Math.sin(ry)*d,tz=(FURN[f.k].wall?-5.95:m.position.z)+Math.cos(ry)*d;
     if(inRoom3(tx,tz)||inBal3(tx,tz)){V3.target.x=clamp(tx,-11.3,11.3);V3.target.z=clamp(tz,-5.2,5.5)}}}}catch(_){}};
+
+
+/* ================= v59: live window views everywhere (2D cabin, 2D + 3D café) ================= */
+function lwSrc(){return room==='cafe'?'boardwalk':'hill'}
+function lwCanvasOnly(){if(LW.cv)return;LW.cv=document.createElement('canvas');LW.cv.width=LW.W;LW.cv.height=LW.H;LW.g=LW.cv.getContext('2d');
+  const R=rnd(9090);for(let i=0;i<140;i++)LW.snow.push({x:R()*LW.W,y:R()*LW.H,s:.6+R()*1.6,v:8+R()*18,w:R()*6});
+  LW.trees=[];for(let i=0;i<46;i++)LW.trees.push({x:R()*LW.W,h:30+R()*34,b:182+R()*16,ph:R()*6});LW.trees.sort((a,b)=>a.b-b.b);
+  LW.stars=[];for(let i=0;i<120;i++)LW.stars.push({x:R()*LW.W,y:R()*110,a:R()})}
+/* lwInit now works without three.js (2D) and adds the GPU texture once three is around */
+lwInit=function(){lwCanvasOnly();if(!LW.tex&&window.THREE){LW.tex=new THREE.CanvasTexture(LW.cv);LW.tex.encoding=THREE.sRGBEncoding;LW.tex.wrapS=THREE.RepeatWrapping;LW.tex.userData={keep:1};
+  LW.mat=new THREE.MeshBasicMaterial({map:LW.tex,toneMapped:false});LW.mat.userData.shared=1}};
+function lwNeeded(){return inGame&&((typeof V3!=='undefined'&&V3.open)||room==='home'||room==='cafe')}
+setInterval(()=>{if(!lwNeeded())return;lwInit();const now=performance.now();if(now-LW.last<90)return;LW.last=now;try{lwDraw(now);if(LW.tex)LW.tex.needsUpdate=true}catch(e){console.warn(e)}},45);
+/* paint a slice of the panorama into a 2D window rectangle */
+function lwBlit(x,y,w,h,u){if(!LW.cv)return;const sh=LW.H*.92,sw=Math.min(LW.W,w/h*sh),sx=((u*LW.W-sw/2)%LW.W+LW.W)%LW.W;ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  const first=Math.min(sw,LW.W-sx);ctx.drawImage(LW.cv,sx,LW.H*.03,first,sh,x,y,first/sw*w,h);if(first<sw)ctx.drawImage(LW.cv,0,LW.H*.03,sw-first,sh,x+first/sw*w,y,(sw-first)/sw*w,h);ctx.restore()}
+(function(){const H=ROOMS.home,C=ROOMS.cafe;
+  if(H&&H.draw){const d0=H.draw;H.draw=function(){d0.apply(this,arguments);if(!LW.cv)return;
+    lwBlit(128,86,154,120,.46);ctx.save();ctx.strokeStyle='#5a3326';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(205,86);ctx.lineTo(205,206);ctx.moveTo(128,155);ctx.lineTo(282,155);ctx.stroke();ctx.restore()}}
+  if(C&&C.draw){const d1=C.draw;C.draw=function(){d1.apply(this,arguments);if(!LW.cv)return;
+    lwBlit(313,53,144,114,.5);ctx.save();ctx.strokeStyle='#5a3326';ctx.lineWidth=6;ctx.strokeRect(310,50,150,120);ctx.beginPath();ctx.moveTo(385,50);ctx.lineTo(385,170);ctx.stroke();ctx.restore()}}})();
+/* 3D café window: swap the painted texture for the live view */
+setInterval(()=>{if(room!=='cafe'||!window.THREE||typeof W3==='undefined'||!W3.grp||!w3Active())return;lwInit();if(!LW.mat)return;
+  W3.grp.traverse(n=>{if(!n.isMesh||n.userData.lw||!n.material||n.material.map!==WM_WT)return;const p=n.geometry.parameters||{};const geo=n.geometry.clone(),uv=geo.attributes.uv,fw=((p.width||3.8)/(p.height||2.8))*(LW.H*.92)/LW.W;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,.5-fw/2+uv.getX(i)*fw,.03+uv.getY(i)*.92);uv.needsUpdate=true;n.geometry=geo;n.material=LW.mat;n.userData.lw=1})},400);
 
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}

@@ -8625,6 +8625,21 @@ setInterval(()=>{if(room!=='cafe'||!window.THREE||typeof W3==='undefined'||!W3.g
   W3.grp.traverse(n=>{if(!n.isMesh||n.userData.lw||!n.material||n.material.map!==WM_WT)return;const p=n.geometry.parameters||{};const geo=n.geometry.clone(),uv=geo.attributes.uv,fw=((p.width||3.8)/(p.height||2.8))*(LW.H*.92)/LW.W;
     for(let i=0;i<uv.count;i++)uv.setXY(i,.5-fw/2+uv.getX(i)*fw,.03+uv.getY(i)*.92);uv.needsUpdate=true;n.geometry=geo;n.material=LW.mat;n.userData.lw=1})},400);
 
+/* ================= v60: a changed name sticks — the newest name wins across tabs, reloads and online saves ================= */
+const NM={last:null};
+function nmAdopt(src){if(!src||!src.name||!(+src.nameT>(+S.nameT||0)))return false;S.name=String(src.name).slice(0,14);S.nameT=+src.nameT;S.named=true;NM.last=S.name;
+  try{updateHUD()}catch(e){}if(typeof sendPresence==='function')sendPresence(true);return true}
+const _saveNM=save;save=function(){let changed=false;
+  if(inGame&&!window.__realName){if(NM.last!==null&&S.name!==NM.last){S.nameT=Date.now();changed=true}NM.last=S.name;
+    /* another open tab saved a newer name: take it instead of overwriting it with ours */
+    try{const r=localStorage.getItem(KEY);if(r)nmAdopt(JSON.parse(r))}catch(e){}}
+  const out=_saveNM.apply(this,arguments);
+  if(changed&&typeof flushCloud==='function'){cloudD=!!ACCOUNT;setTimeout(flushCloud,0)}  /* send the new name online right away */
+  return out};
+window.addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue||!inGame)return;try{if(nmAdopt(JSON.parse(e.newValue)))toast(`Name updated to ${S.name}`)}catch(x){}});
+const _enterGameNM=enterGame;enterGame=function(how){try{if(how==='account')nmAdopt(loadSave())}catch(e){}NM.last=S.name;return _enterGameNM.apply(this,arguments)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&inGame){try{const r=localStorage.getItem(KEY);if(r&&nmAdopt(JSON.parse(r)))toast(`Name updated to ${S.name}`)}catch(e){}}});
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

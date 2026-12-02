@@ -8014,6 +8014,7 @@ useFurn=function(f){const r=AC2_uf0.apply(this,arguments);try{if(f&&f.k==='toile
 const AC3={id:0,st:null,root:null,rig:null,pool:[],pi:0,tex:{},light:null,spill:null,last:0,from:null,settle:[],relW:0,rel:null,c:null,P:null,
   rm:(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})(),brew:new WeakMap(),v:null,v2:null,v3:null,m4:null};
 const AC3_N=240,AC3_PI=Math.PI;
+const AC3_OWNHOP={chair:1,sofa:1,cafeset:1,bed:1,tub:1,toilet:1};
 const AC3_cl=(t,a,b)=>t<=a?0:t>=b?1:(t-a)/(b-a);
 const AC3_eo=x=>1-Math.pow(1-x,3);
 const AC3_eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
@@ -8074,7 +8075,8 @@ function AC3_apply(P,w){const p=V3.peng;if(!p)return;AC3_restore();if(w<=0)retur
   p.rotation.x+=P.lean*w;p.rotation.z+=P.tilt*w;p.scale.x*=1+(P.sx-1)*w;p.scale.y*=1+(P.sy-1)*w;p.scale.z*=1+(P.sz-1)*w;
   const fl=p.userData.fl;for(let i=0;i<2;i++){const f=fl[i],q=P.fl[i],sg=i?1:-1;f.rotation.x+=q.rx*w;f.rotation.z+=sg*q.rz*w;f.position.x=sg*(.62+q.x*w);f.position.y+=q.y*w;f.position.z+=q.z*w}
   const h=p.userData.head;if(h){h.rotation.set(P.hx*w,P.hy*w,P.hz*w);if(P.eyes<1){const e=1-(1-P.eyes)*w*.88;h.children.forEach(m=>{if(m.userData.eye)m.scale.y=e})}else h.children.forEach(m=>{if(m.userData.eye)m.scale.y=1})}}
-function AC3_neutral(){const p=V3.peng;if(!p)return;const h=p.userData.head;if(h){h.rotation.set(0,0,0);h.children.forEach(m=>{if(m.userData.eye)m.scale.y=1})}
+function AC3_feet(p,vis){if(!p)return;for(const o of p.children)if(o.isMesh&&o.geometry&&o.geometry.type==='SphereGeometry'&&o.position.y<.3&&Math.abs(o.geometry.parameters.radius-.18)<.001)o.visible=vis}
+function AC3_neutral(){const p=V3.peng;if(!p)return;AC3_feet(p,true);const h=p.userData.head;if(h){h.rotation.set(0,0,0);h.children.forEach(m=>{if(m.userData.eye)m.scale.y=1})}
   p.userData.fl.forEach((f,i)=>{f.position.x=(i?1:-1)*.62;f.position.z=0})}
 
 /* ---------- re-pivot a model node (door / lid) at its real hinge, in the furniture group's space (no shear) ---------- */
@@ -8098,8 +8100,17 @@ const AC3_snd=(n,v,rate)=>{try{return typeof playS==='function'?playS(n,{v:v==nu
 const AC3_sfx=n=>{try{if(sfx[n])sfx[n]()}catch(e){}};
 const AC3_FRONT={fridge:.7,stove:.65,sink:.6,microwave:.46,toaster:.25,kettle:.36,dishw:.6,pantry:.5,vanity:.45,toilet:.55,tank:.5,radio:.3,espresso:.4,grinder:.3,beans:.5,kcounter:.6,kisland:1,cbar:.6,dtable:.9,globe:.4,plant:.45,lamp:.35,guitar:.25,snowmach:.5,plush:.3,shelf:.4,
   painting:1.55,photo:1.55,clock:1.6,cmenu:1.6,fairy:1.6,shelfw:1.3,mugrack:1.1,ucab:1.0};
+/* where to stand: lateral offset (m-space x) so the penguin doesn't hide small things or get hit by swinging doors.
+   number = fixed side (fridge: handle side, door swings away), 'cam' = whichever side keeps the item visible from the camera */
+const AC3_SIDE={fridge:.45,stove:-.45,microwave:.85,dishw:1.05,toaster:'cam',kettle:'cam',grinder:'cam',espresso:'cam',radio:'cam',globe:'cam',plush:'cam',beans:'cam'};
+const AC3_DEXTRA={microwave:.6,toaster:.6,kettle:.6,grinder:.6,espresso:.6,radio:.6,globe:.6,plush:.65,beans:.6,dishw:.55,pantry:1.25};
+function AC3_spot(f){const m=V3.fgroups.get(f);if(!m||AC3_FRONT[f.k]==null)return null;const k=f.k,wall=FURN[k].wall,ry=wall?0:m.rotation.y,cz=wall?-5.95:m.position.z;
+  const d=wall?AC3_FRONT[k]:AC3_FRONT[k]+(AC3_DEXTRA[k]!=null?AC3_DEXTRA[k]:.95);let sd=AC3_SIDE[k]||0;const cs=Math.cos(ry),sn=Math.sin(ry);
+  const at=l=>({x:m.position.x+l*cs+d*sn,z:cz-l*sn+d*cs});
+  if(sd==='cam'){const C=V3.cam?V3.cam.position:{x:0,z:12};let best=null,bs=9;for(const l of[-.8,.8]){const q=at(l);const ax=q.x-m.position.x,az=q.z-cz,bx=C.x-m.position.x,bz=C.z-cz;const sc=(ax*bx+az*bz)/Math.max(.001,Math.hypot(ax,az)*Math.hypot(bx,bz));if(!(inRoom3(q.x,q.z)||inBal3(q.x,q.z)))continue;if(sc<bs){bs=sc;best=q}}return best||at(0)}
+  const q=at(sd);return inRoom3(q.x,q.z)||inBal3(q.x,q.z)?q:null}
 function AC3_mk(c,o,outline){c.rig.add(o);if(outline!==false)outline3(o,.03);return o}
-function AC3_faceF(c,k){const m=c.m;if(!m)return;let ang;if(AC3_FRONT[c.k]!=null)ang=m.rotation.y+AC3_PI;else ang=Math.atan2(m.position.x-V3.pos.x,m.position.z-V3.pos.z);V3.dir+=AC3_wrap(ang-V3.dir)*Math.min(1,c.dt*(k||9))}
+function AC3_faceF(c,k){const m=c.m;if(!m)return;let ang;const inFront=FURN[c.k]&&FURN[c.k].wall||(Math.sin(m.rotation.y)*(V3.pos.x-m.position.x)+Math.cos(m.rotation.y)*(V3.pos.z-m.position.z))>.3;if(inFront&&AC3_FRONT[c.k]!=null&&(!AC3_SIDE[c.k]||c.k==='stove'||c.k==='fridge'))ang=m.rotation.y+AC3_PI;else ang=Math.atan2(m.position.x-V3.pos.x,m.position.z-V3.pos.z);V3.dir+=AC3_wrap(ang-V3.dir)*Math.min(1,c.dt*(k||9))}
 function AC3_reach(c,i,amt,fwd,up,rx){const q=c.P.fl[i];q.rx+=(rx==null?-1.35:rx)*amt;q.z+=(fwd==null?.38:fwd)*amt;q.y+=(up==null?.16:up)*amt;q.x+=-.08*amt}
 function AC3_blink(c){if(c.P.eyes<1)return;const ph=(c.now/1000+.37)%3.9;if(ph<.13)c.P.eyes=0}
 function AC3_breathe(c,a){c.P.sy*=1+Math.sin(c.now/1000*2.4)*.018*(a||1)}
@@ -8123,10 +8134,11 @@ function AC3_spill(c,amt,x,z,sx,sz,col){const s=AC3.spill;if(amt<=.001){s.visibl
 /* ================= furniture handlers: make (props) + run (every frame) ================= */
 const AC3_H={};
 /* ---------- fridge: reach, door swings with overshoot, light spill + cold mist, lean in, snack, door shuts with a bounce ---------- */
-AC3_H.fridge={make(c){const snk=['cake','fish','jelly'][Math.floor(Math.random()*3)];const g=new THREE.Group();
-    if(snk==='cake'){g.add(box(.26,.16,.2,'#fff7e4',0,0,0));g.add(box(.26,.05,.2,'#ff9ab8',0,.1,0));g.add(sph(.04,'#e5484d',0,.15,0))}
-    else if(snk==='fish'){g.add(sph(.14,'#e86a3a',0,0,0,1.6,.8,.6));const tl=cone(.09,.14,'#e86a3a',-.24,0,0);tl.rotation.z=AC3_PI/2;g.add(tl)}
-    else g.add(sph(.15,'#5fd0b8',0,0,0,1,.85,1,{transparent:true,opacity:.92,roughness:.2}));
+/* same snacks the 2D cabin hands out (AC2 fridge: cookies / bar / juice), so 2D and 3D agree */
+AC3_H.fridge={make(c){c.st.give=!held&&room==='home';const snk=c.st.snk=['cookies','bar','juice'][Math.floor(Math.random()*3)];const g=new THREE.Group();
+    if(snk==='cookies'){for(let i=0;i<3;i++)g.add(cyl(.12,.12,.05,'#7a4a2a',0,i*.055-.05,0));g.add(sph(.03,'#3a2018',.05,.08,.06))}
+    else if(snk==='bar'){g.add(box(.3,.1,.14,'#b8344a',0,0,0));g.add(box(.08,.105,.145,'#ffd068',0,0,0))}
+    else{g.add(box(.16,.26,.12,'#ff6ad5',0,0,0));g.add(box(.165,.08,.125,'#fff7e4',0,.03,0));g.add(cyl(.015,.015,.14,'#ffffff',.04,.18,0))}
     g.visible=false;c.st.snack=AC3_mk(c,g);
     c.st.door=AC3_piv(c.m,'doorFridge','xmin');
     if(!c.st.door){const d=new THREE.Group();d.position.set(.76,0,.71);const pl=box(1.5,2.5,.08,'#a8dcc6',-.75,1.25,.04);d.add(pl);c.st.ovl=AC3_mk(c,d)}},
@@ -8137,9 +8149,9 @@ AC3_H.fridge={make(c){const snk=['cake','fish','jelly'][Math.floor(Math.random()
     if(lit>.3&&c.rate(14))c.fx('puff',(Math.random()-.5)*1.1,.5+Math.random()*1.6,.78,{vx:(Math.random()-.5)*.25,vy:-.25,vz:.55+Math.random()*.3,drag:1.1,life:1.4,s:.25,s1:.75,op:.5,c:0xe6f6ff});
     AC3_reach(c,1,AC3_win(t,.05,.35,.5,.75));
     const lean=AC3_win(t,.75,1.05,1.55,1.9);P.lean+=.3*lean*A;P.fwd+=.22*lean;P.hx+=.25*lean;AC3_reach(c,1,lean,.55,.05,-1.55);AC3_reach(c,0,lean*.6,.2,.1,-.6);
-    const sn=c.st.snack;sn.visible=t>1.45&&t<3.05;if(sn.visible){c.post(()=>{const h=c.hand(1,.25);sn.position.copy(c.rig.worldToLocal(h));sn.rotation.y=t*2;const pop=AC3_back(AC3_cl(t,1.45,1.7));sn.scale.setScalar(.2+.8*pop*(1-AC3_cl(t,2.85,3.05)))})}
+    const sn=c.st.snack;sn.visible=c.st.give&&t>1.45&&t<3.0;if(sn.visible){c.post(()=>{const h=c.hand(1,.25);sn.position.copy(c.rig.worldToLocal(h));sn.rotation.y=t*2;const pop=AC3_back(AC3_cl(t,1.45,1.7));sn.scale.setScalar(.2+.8*pop*(1-AC3_cl(t,2.85,3.05)))})}
     const show=AC3_win(t,1.9,2.15,2.75,3.05);P.turn+=.85*show;AC3_reach(c,1,show,.25,.55,-2.2);P.up+=AC3_hop(c,2.45,2.8,.18)*A;P.eyes=show>.5?.35:1;
-    if(c.once('shut',t>2.4)){AC3_sfx('thunk')}    if(c.once('heart',t>2.5)){const h=c.head(.6);AC3_fxW('♥',h.x,h.y,h.z,{vy:.5,life:1.1,s:.32,pop:1,c:0xff6a9a})}AC3_blink(c)},
+    if(c.once('shut',t>2.4)){AC3_sfx('thunk')}if(c.st.give&&c.once('give',t>2.3)&&!held&&room==='home'){held={food:c.st.snk,t:0};P.bubble='midnight snack!';P.bt=1.8}if(c.st.give)c.hideHeld=t<3.0;else if(c.once('none',t>1.6)){P.bubble='hmm, nothing new…';P.bt=1.6}    if(c.once('heart',t>2.5)){const h=c.head(.6);AC3_fxW('♥',h.x,h.y,h.z,{vy:.5,life:1.1,s:.32,pop:1,c:0xff6a9a})}AC3_blink(c)},
   stop(c){AC3_settleAdd(c.st.door&&c.st.door.pv,c.st.door.ax,0);AC3_light(c,0);AC3_spill(c,0)}};
 
 /* ---------- stove: pan on burner, flames, sizzle, stir + flips (or oven tray for cookies) ---------- */
@@ -8260,8 +8272,8 @@ AC3_H.toilet={make(c){c.st.lid=AC3_piv(c.m,'lid','zmin',m=>{let L=null;m.childre
   run(c){const t=c.t,P=c.P,A=AC3_A(),st=c.st,m=c.m;const lid=AC3_back(AC3_cl(t,.05,.35))*(1-AC3_eio(AC3_cl(t,3.05,3.35)))+(t>3.35?-AC3_damp(t-3.35,3,8)*.08:0);if(st.lid)AC3_door(st.lid,1.7*lid);
     const ry=m.rotation.y,seatX=m.position.x+Math.sin(ry)*.1,seatZ=m.position.z+Math.cos(ry)*.1;
     const on=AC3_eio(AC3_cl(t,.3,.7))*(1-AC3_eio(AC3_cl(t,1.35,1.7)));const dx=seatX-V3.pos.x,dz=seatZ-V3.pos.z;P.wx+=dx*on;P.wz+=dz*on;
-    P.wy+=(.62*on+AC3_hop(c,.3,.7,.35)+AC3_hop(c,1.35,1.7,.3))*1;P.dir=t<1.6?ry+(on>.5||t>.7?0:AC3_PI*(1-on*2)):null;
-    if(t>=1.6)AC3_faceF(c);const sitS=AC3_bell(t,.65,.95);P.sy*=.9+(1-on)*.1-sitS*.06;P.sx*=1+sitS*.05;P.fl[0].rz+=.25*on;P.fl[1].rz+=.25*on;P.hy+=Math.sin(t*2.5)*.25*on;
+    P.wy+=(.62*on+AC3_hop(c,.3,.7,.35)+AC3_hop(c,1.35,1.7,.3))*1;if(c.st.d0==null)c.st.d0=V3.dir;if(t<1.55){const e=AC3_eio(AC3_cl(t,.25,.85));V3.dir=c.st.d0+AC3_wrap(ry-c.st.d0)*e}else{if(c.st.d1==null)c.st.d1=V3.dir;const tg=Math.atan2(m.position.x-V3.pos.x,m.position.z-V3.pos.z),e=AC3_eio(AC3_cl(t,1.55,2.0));V3.dir=c.st.d1+AC3_wrap(tg-c.st.d1)*e}
+const sitS=AC3_bell(t,.65,.95);P.sy*=.9+(1-on)*.1-sitS*.06;P.sx*=1+sitS*.05;P.fl[0].rz+=.25*on;P.fl[1].rz+=.25*on;P.hy+=Math.sin(t*2.5)*.25*on;
     if(c.once('flush',t>1.7)){}const pr=AC3_win(t,1.6,1.75,1.9,2.05);AC3_reach(c,1,pr,.4,.45,-1.5);st.handle.rotation.z=-.5*pr;
     const sw=t>1.8&&t<3.1;if(sw&&c.rate(40)){const a=Math.random()*6.28;c.fx('dot',Math.cos(a)*.3,.78,.08+Math.sin(a)*.25,{vx:-Math.sin(a)*1.4,vz:Math.cos(a)*1.4,vy:-.35,drag:2,life:.5,s:.09,c:Math.random()<.5?0x7ac8f0:0xbfe6ff,skip:false})}
     if(sw&&c.every('sw',.35,1.8))c.fx('swirl',0,.82,.1,{life:.6,s:.35,s1:.15,spin:-9,c:0x9ad6ff,op:.8});
@@ -8285,38 +8297,41 @@ AC3_H.shower={make(c){c.st.dl=AC3_piv(c.m,'doorLeft_3','xmin');c.st.dr=AC3_piv(c
 /* ---------- tub: hop in with a splash, recline, duck bobs, foam, happy splashes ---------- */
 AC3_H.tub={make(c){if(V3.sit&&V3.sit.f===c.f){V3.sit.lie=false;V3.sit.h=.15;V3.sit.tub=1}c.st.duck=null;c.m.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='SphereGeometry'&&Math.abs(o.geometry.parameters.radius-.15)<.001)c.st.duck=o});if(c.st.duck)c.st.dk=c.st.duck.position.clone()},
   run(c){const t=c.t,P=c.P,A=AC3_A(),st=c.st,m=c.m;if(V3.sit&&V3.sit.f===c.f&&V3.sit.lie){V3.sit.lie=false;V3.sit.h=.15}V3.dir=m.rotation.y+AC3_PI/2;
-    const hop=AC3_eio(AC3_cl(t,0,.55));if(c.st.from){P.wx+=(c.st.from.x-V3.pos.x)*(1-hop);P.wz+=(c.st.from.z-V3.pos.z)*(1-hop);P.wy+=AC3_hop(c,0,.55,1.2)-.3*(1-hop)}
+    const hop=AC3_eio(AC3_cl(t,0,.55));if(c.st.from){P.wx+=(c.st.from.x-V3.pos.x)*(1-hop);P.wz+=(c.st.from.z-V3.pos.z)*(1-hop);P.wy+=AC3_hop(c,0,.55,1.2)-.15*(1-hop);P.turn+=AC3_wrap(c.st.from.dir-V3.dir)*(1-hop)}
     if(c.once('spl',t>.55)){AC3_snd('splash',.35);for(let i=0;i<22;i++)c.fx('drop',(Math.random()-.5)*1.2,1.15,(Math.random()-.5)*.6,{vx:(Math.random()-.5)*3,vy:2+Math.random()*1.5,vz:(Math.random()-.5)*2,g:7,life:.6,s:.08,c:0x9ad6ff,skip:false})}
     const set=AC3_eo(AC3_cl(t,.5,1.1));P.lean-=.55*set;P.fwd-=.15*set;P.sy*=1-.05*AC3_bell(t,.55,.85);
     P.hy+=Math.sin(t*.9)*.3*set;P.hz+=Math.sin(t*1.3)*.08*set;P.fl[0].rz+=.9*set;P.fl[1].rz+=.9*set;P.fl[0].y+=.25*set;P.fl[1].y+=.25*set;
     const sp=Math.floor(t/3.2),sx=AC3_bell(t%3.2,2.6,3.2)*set;if(sx>0){const i=sp%2;P.fl[i].rz+=sx*.8;if(c.rate(25)){c.post(()=>{const h=c.hand(i);AC3_fxW('drop',h.x,1.2+m.position.y,h.z,{vx:(Math.random()-.5)*2,vy:1.6+Math.random(),vz:(Math.random()-.5)*2,g:7,life:.5,s:.07,c:0x9ad6ff})})}}
     if(st.duck){const d=st.duck,k=st.dk;d.position.set(k.x+Math.sin(t*.7)*.3,k.y+Math.sin(t*3)*.04,k.z+Math.cos(t*.7)*.15);d.rotation.z=Math.sin(t*3)*.15}
     if(c.rate(3))c.fx('ring',(Math.random()-.5)*2.4,1.15,(Math.random()-.5)*.8,{vy:.3,sway:.25,life:1.6,s:.06,s1:.16,c:0xffffff});if(c.rate(1.5))c.fx('puff',(Math.random()-.5)*2,1.4,0,{vy:.2,life:2.4,s:.4,s1:.9,op:.2});
-    P.eyes=set>.9&&(t%5)>2.5?.3:1;if(c.every('bb',3.3,1))AC3_sfx('bubbles');AC3_blink(c)},
+    P.eyes=set>.9&&(t%5)>2.5?.3:1;if(c.every('bb',3.3,3.3))AC3_sfx('bubbles');AC3_blink(c)},
   stop(c){const d=c.st.duck;if(d&&c.st.dk)d.position.copy(c.st.dk)}};
 
 /* ---------- bed: hop in, lie down, blanket pulled up, slow breathing, floating Zzz ---------- */
 AC3_H.bed={make(c){const W=1.62;const mk=(col,len,ex)=>{const g=new THREE.CylinderGeometry(1,1,1,22,1,false,-AC3_PI/2,AC3_PI);g.translate(0,.5,0);const o=mesh(g,MAT(col));o.rotation.x=-AC3_PI/2;o.userData.ex=ex;return o};
-    const du=mk('#4a78c9');du.scale.set(1.25,1.5,.88);du.position.set(0,.8,.88);const fold=mk('#f4f7fb');fold.scale.set(1.29,.2,.91);
+    const du=mk('#4a78c9');du.scale.set(1.25,1.5,.98);du.position.set(0,.8,.88);const fold=mk('#f4f7fb');fold.scale.set(1.29,.2,1.01);
     const g=new THREE.Group();g.add(du,fold);g.visible=false;c.st.du=du;c.st.fold=fold;c.st.bl=AC3_mk(c,g)},
   run(c){const t=c.t,P=c.P,A=AC3_A(),st=c.st,m=c.m;const hop=AC3_eio(AC3_cl(t,0,.5)),lie=AC3_eio(AC3_cl(t,.45,.95));const ry=m.rotation.y;
     if(st.from){P.wx+=(st.from.x-V3.pos.x)*(1-hop);P.wz+=(st.from.z-V3.pos.z)*(1-hop)}P.wx+=Math.sin(ry)*.55*lie;P.wz+=Math.cos(ry)*.55*lie;
-    P.lean+=(AC3_PI/2)*(1-lie);P.wy+=(-1.5*(1-hop)-.5*hop)*(1-lie)+AC3_hop(c,0,.5,1.0)*(1-lie)-.42*lie;
+    P.lean+=(AC3_PI/2)*(1-lie);P.wy+=(-1.5*(1-hop)-.5*hop)*(1-lie)+AC3_hop(c,0,.5,1.0)*(1-lie)-.47*lie;
     const pull=AC3_back(AC3_cl(t,.95,1.5)),br=Math.sin(t*1.6),bb=AC3_cl(t,1.4,2);st.bl.visible=t>.9;
-    const L=Math.max(.02,1.5*pull);st.du.scale.y=L;st.du.scale.z=.88*(1+br*.05*bb);st.fold.position.set(0,.8,.88-L+.05);st.fold.scale.z=.91*(1+br*.05*bb);
+    const L=Math.max(.02,1.5*pull);st.du.scale.y=L;st.du.scale.z=.98*(1+br*.04*bb);st.fold.position.set(0,.8,.88-L+.05);st.fold.scale.z=1.01*(1+br*.04*bb);
     const sleepy=AC3_cl(t,1.3,2.2);P.eyes=1-sleepy;P.sz*=1+br*.035*sleepy;P.sx*=1+br*.02*sleepy;P.hz+=Math.sin(t*.4)*.1*sleepy;P.hx+=.15*sleepy;
-    P.fl[0].rz-=.2*sleepy;P.fl[1].rz-=.2*sleepy;
+    P.fl[0].rz-=.2*sleepy;P.fl[1].rz-=.2*sleepy;AC3_feet(c.pg,!(lie>.9&&pull>.6));
     if(t>2.2&&c.every('z',1.5,2.2)){const h=c.head(.3);AC3_fxW('Z',h.x,h.y+.5,h.z,{vx:.12,vy:.45,sway:.35,life:2.4,s:.18,s1:.42,c:0xcfe0ff,skip:false})}
     if(t>4&&c.every('sn',5.5,4))AC3_snd('snore',.18)},
-  stop(c){}};
+  stop(c){AC3_feet(c.pg,true)}};
 
 /* ---------- sofa / chair / café seat: hop & turn onto the seat, squash + cushion settle, idle shifts ---------- */
+/* seat spots measured on the models (raycast): seat top height, seat centre clear of the backrest, facing */
+const AC3_SEAT={chair:{x:0,z:.24,h:.8,lean:-.08},sofa:{x:0,z:.22,h:.72,lean:-.14},cafe:{x:1.3,z:0,h:.76,face:-AC3_PI/2,lean:0}};
+function AC3_seatPlace(f){const kind=f.k==='cafeset'?'cafe':f.k,S0=AC3_SEAT[kind],m=V3.fgroups.get(f);if(!S0||!m||!(V3.sit&&V3.sit.f===f))return;const ry=m.rotation.y,cs=Math.cos(ry),sn=Math.sin(ry);
+  V3.pos.x=m.position.x+S0.x*cs+S0.z*sn;V3.pos.z=m.position.z-S0.x*sn+S0.z*cs;V3.sit.h=S0.h+m.position.y;V3.dir=ry+(S0.face||0)}
 function AC3_seat(kind){return{make(c){c.st.base=c.m.scale.y},
   run(c){const t=c.t,P=c.P,A=AC3_A(),st=c.st,m=c.m;const hop=AC3_eio(AC3_cl(t,0,.42));
-    if(st.from){P.wx+=(st.from.x-V3.pos.x)*(1-hop);P.wz+=(st.from.z-V3.pos.z)*(1-hop);P.wy-=(V3.sit?V3.sit.h:.9)*(1-hop);const d0=st.from.dir;P.turn+=AC3_wrap(d0-V3.dir)*(1-AC3_eio(AC3_cl(t,.05,.45)))}
+    if(st.from){P.wx+=(st.from.x-V3.pos.x)*(1-hop);P.wz+=(st.from.z-V3.pos.z)*(1-hop);P.wy-=(V3.sit?V3.sit.h:.9)*(1-hop);const d0=st.from.dir;P.turn+=AC3_wrap(d0-V3.dir)*(1-AC3_eio(AC3_cl(t,0,.6)))}
     P.wy+=AC3_hop(c,0,.42,.55);const land=t>.42?AC3_damp(t-.42,1.8,6):0;P.sy*=1-land*.16*A;P.sx*=1+land*.1*A;P.sz*=1+land*.1*A;m.scale.y=st.base*(1-Math.max(0,land)*.05*A);
-    if(c.once('ld',t>.42))AC3_sfx('poof');
-    const set=AC3_eo(AC3_cl(t,.4,.9));const flop=kind==='sofa'?1:kind==='cafe'?.2:.6;if(kind!=='cafe'){P.wy-=.28*set;P.fwd+=.22*set}P.lean-=.22*flop*set;P.fl[0].rz+=(.5+.5*flop)*set;P.fl[1].rz+=(.5+.5*flop)*set;P.fl[0].y-=.05*set;P.fl[1].y-=.05*set;
+    const set=AC3_eo(AC3_cl(t,.4,.9));const flop=kind==='sofa'?1:kind==='cafe'?.2:.6;P.lean+=(AC3_SEAT[kind]?AC3_SEAT[kind].lean:-.1)*set;P.fl[0].rz+=(.5+.5*flop)*set;P.fl[1].rz+=(.5+.5*flop)*set;P.fl[0].y-=.05*set;P.fl[1].y-=.05*set;
     /* idle shifts every ~3.6s: wiggle-settle, look around, flipper pat */
     const cy=(t-1.2)%3.6,n=Math.floor((t-1.2)/3.6);if(t>1.2){const k=n%3,b=AC3_bell(cy,0,1.1);
       if(k===0){P.tilt+=Math.sin(cy*12)*.05*b*A;P.up+=Math.abs(Math.sin(cy*12))*.03*b}
@@ -8331,7 +8346,7 @@ AC3_H.desk={make(c){const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:AC3_
   run(c){const t=c.t,P=c.P,A=AC3_A(),st=c.st;const on=AC3_cl(t,0,.5);st.gl.material.opacity=on*(.45+Math.sin(t*3.1)*.06+(Math.random()<.04?.1:0));AC3_light(c,.35*on,0,1.95,.3,0x7ad0ff,3.2);
     P.lean+=.12*on;P.hx+=.22*on+Math.sin(t*9)*.03;P.hy+=Math.sin(t*.8)*.12;P.up+=Math.abs(Math.sin(t*10))*.012*A;
     if(c.every('id',2.6,1)){c.fx(Math.random()<.5?'✦':'!',(Math.random()-.5)*.6,2.3,-.1,{vy:.5,life:1.2,s:.12,s1:.22,pop:1,c:0x7affd9})}
-    if(c.every('tp',4.4,.2))AC3_snd('typing',.18);const thinking=(t%9)>7.4;if(thinking){P.hx-=.3;P.hy+=.3;AC3_reach(c,0,1,.35,.7,-2.4)}AC3_blink(c)},
+    if(c.every('tp',4.4,3.4))AC3_snd('typing',.16);const thinking=(t%9)>7.4;if(thinking){P.hx-=.3;P.hy+=.3;AC3_reach(c,0,1,.35,.7,-2.4)}AC3_blink(c)},
   stop(c){AC3_light(c,0)}};
 
 /* ---------- bookshelf: a book slides out and flies to your flippers, then reading (H3.book) with page turns ---------- */
@@ -8372,14 +8387,14 @@ AC3_H.plant={make(c){const can=new THREE.Group();can.add(cyl(.16,.18,.3,'#5fa8a0
 /* ---------- lamp / fairy lights: switch flick + light fade ---------- */
 AC3_H.lamp={make(c){c.st.on=!!c.f.on;c.m.traverse(o=>{if(o.isPointLight){c.st.L=o;c.st.Li=o.intensity}});c.st.em=[];c.m.traverse(o=>{if(o.isMesh&&o.material&&o.material.emissive&&o.material.emissiveIntensity>.3)c.st.em.push([o,o.material.emissiveIntensity])})},
   run(c){const t=c.t,P=c.P,A=AC3_A(),st=c.st,m=c.m;AC3_faceF(c);const tug=AC3_win(t,0,.15,.25,.45);AC3_reach(c,1,tug,.35,.9-.25*AC3_bell(t,.12,.35),-2.3);P.up+=.08*tug;
-    if(c.once('cl',t>.2)){AC3_snd('k_switch_002',.35)}const f=AC3_eo(AC3_cl(t,.2,.75));const lv=st.on?f:1-f;
+    const f=AC3_eo(AC3_cl(t,.2,.75));const lv=st.on?f:1-f;
     if(st.L)st.L.intensity=st.Li*lv;for(const[o,i]of st.em)o.material.emissiveIntensity=i*lv;if(!st.on)AC3_light(c,.9*(1-f),0,2.6,0,0xffd68a,8);else AC3_light(c,0);
     if(c.once('gl',t>.25)&&st.on){for(let i=0;i<6;i++)c.fx('spark',(Math.random()-.5)*.6,2.6+Math.random()*.4,(Math.random()-.5)*.6,{vy:.3,life:.6,s:.12,add:true,c:0xffe08a})}
     m.rotation.z=AC3_damp(t-.2,2.5,5)*.05*A;P.eyes=t>.5&&st.on?.35:1;P.hx-=.25*AC3_win(t,0,.2,.8,1.1);AC3_blink(c)},
   stop(c){AC3_light(c,0);if(c.m)c.m.rotation.z=0}};
 AC3_H.fairy={make(c){c.st.on=c.f.on!==false;c.st.b=[];c.m.traverse(o=>{if(o.userData.tw!=null&&o.material)c.st.b.push(o)})},
-  run(c){const t=c.t,P=c.P,st=c.st;AC3_faceF(c);const tug=AC3_win(t,0,.15,.25,.45);AC3_reach(c,1,tug,.35,1.0,-2.5);P.up+=.1*tug;P.hx-=.35*AC3_win(t,0,.2,.9,1.2);if(c.once('cl',t>.2))AC3_snd('k_switch_002',.35);
-    st.b.forEach((o,i)=>{const x=AC3_cl(t,.2+i*.06,.4+i*.06),lv=st.on?AC3_back(x):1-AC3_eo(x);o.material.emissiveIntensity=.1+1.3*Math.max(0,lv);if(st.on&&c.once('b'+i,x>.1)){const w=o.getWorldPosition(AC3.v3);AC3_fxW('spark',w.x,w.y,w.z+.1,{life:.5,s:.08,s1:.3,add:true,c:o.material.color.getHex()})}});
+  run(c){const t=c.t,P=c.P,st=c.st;AC3_faceF(c);const tug=AC3_win(t,0,.15,.25,.45);AC3_reach(c,1,tug,.35,1.0,-2.5);P.up+=.1*tug;P.hx-=.35*AC3_win(t,0,.2,.9,1.2);
+    st.b.forEach((o,i)=>{const x=AC3_cl(t,.2+i*.06,.4+i*.06),lv=st.on?AC3_back(x):1-AC3_eo(x);const amb=1.1+Math.sin(c.now/1000*2.2+o.userData.tw*1.3)*.35;o.material.emissiveIntensity=.1+(amb-.1)*Math.max(0,lv);if(st.on&&c.once('b'+i,x>.1)){const w=o.getWorldPosition(AC3.v3);AC3_fxW('spark',w.x,w.y,w.z+.1,{life:.5,s:.08,s1:.3,add:true,c:o.material.color.getHex()})}});
     P.eyes=t>.6&&st.on?.35:1;AC3_blink(c)},
   stop(c){const on=c.st.on;(c.st.b||[]).forEach(o=>{if(o.material)o.material.emissiveIntensity=on?1.4:.1})}};
 
@@ -8402,7 +8417,7 @@ AC3_H.ftree={make(c){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:AC3_
 /* ---------- rugs: belly-flop onto the soft rug, wiggle, pop back up ---------- */
 AC3_H.rug={run(c){const t=c.t,P=c.P,A=AC3_A(),st=c.st;AC3_faceF(c,6);const cr=AC3_bell(t,0,.35),dive=AC3_eio(AC3_cl(t,.3,.6))*(1-AC3_eio(AC3_cl(t,1.5,1.85)));
     P.sy*=1-cr*.15;P.sx*=1+cr*.08;P.lean+=1.35*dive;P.fwd+=.9*dive+AC3_bell(t,1.5,1.85)*.2;P.wy+=AC3_hop(c,.3,.6,.35)+.12*dive;P.hx-=.9*dive;
-    const wg=dive>.9?Math.sin(t*13):0;P.turn+=wg*.25*A;P.fl[0].rz+=(1.2+wg*.5)*dive;P.fl[1].rz+=(1.2-wg*.5)*dive;
+    const wg=Math.sin(t*13)*AC3_cl(dive,.6,1);P.turn+=wg*.25*A;P.fl[0].rz+=(1.2+wg*.5)*dive;P.fl[1].rz+=(1.2-wg*.5)*dive;
     if(c.once('fl',t>.6)){AC3_sfx('poof');for(let i=0;i<10;i++){const a=Math.random()*6.28;AC3_fxW('puff',V3.pos.x+Math.sin(V3.dir)*1,.1,V3.pos.z+Math.cos(V3.dir)*1,{vx:Math.cos(a)*1.2,vz:Math.sin(a)*1.2,vy:.3,drag:3,life:.7,s:.2,s1:.45,op:.45,c:0xfff3e0})}}
     P.eyes=dive>.9?.3:1;P.up+=AC3_hop(c,1.8,2.0,.1)*A;AC3_blink(c)}};
 AC3_H.rugr=AC3_H.rug;AC3_H.rugs=AC3_H.rug;
@@ -8495,7 +8510,7 @@ AC3_H.beans={run(c){const t=c.t,P=c.P,A=AC3_A(),m=c.m;AC3_faceF(c);const ln=AC3_
 /* ---------- plush: big hug, plush squish, hearts ---------- */
 AC3_H.plush={run(c){const t=c.t,P=c.P,A=AC3_A(),m=c.m;AC3_faceF(c);const hg=AC3_win(t,.1,.4,1.6,1.95);P.fwd+=.45*hg;P.lean+=.35*hg;P.fl[0].rz-=.5*hg;P.fl[1].rz-=.5*hg;P.fl[0].z+=.35*hg;P.fl[1].z+=.35*hg;P.fl[0].y-=.3*hg;P.fl[1].y-=.3*hg;
     const sq=hg>.8?Math.sin(t*6)*.5+.5:0;m.scale.set(1+sq*.12*A,1-sq*.1*A,1+sq*.05);P.turn+=Math.sin(t*4)*.12*hg*A;P.eyes=hg>.6?.2:1;
-    if(hg>.8&&c.every('h',.45,.4)){const h=c.head(.5);AC3_fxW('♥',h.x+(Math.random()-.5)*.4,h.y,h.z,{vy:.5,sway:.3,life:1.1,s:.2,s1:.3,pop:1,c:0xff6a9a})}if(c.once('sq',t>.45))AC3_sfx('squeak');AC3_blink(c)},
+    if(hg>.8&&c.every('h',.45,.4)){const h=c.head(.5);AC3_fxW('♥',h.x+(Math.random()-.5)*.4,h.y,h.z,{vy:.5,sway:.3,life:1.1,s:.2,s1:.3,pop:1,c:0xff6a9a})}AC3_blink(c)},
   stop(c){if(c.m)c.m.scale.set(1,1,1)}};
 
 /* ---------- snow machine: flip the switch, start-up rumble, snow burst ---------- */
@@ -8523,12 +8538,12 @@ AC3_H.emote={make(c){const k=c.k;if(k==='☕'){const mg=new THREE.Group();mg.add
     else if(k==='😮'){const j=AC3_bell(t,0,.35);P.up+=j*.35*A;P.fwd-=.3*AC3_eo(AC3_cl(t,0,.3))*env;P.sy*=1+.12*env;P.sx*=1-.05*env;P.fl[0].rz+=1.4*env;P.fl[1].rz+=1.4*env;P.hx-=.25*env;if(c.once('ex',t>.05)){const h=c.head(.7);AC3_fxW('!',h.x,h.y,h.z,{vy:.3,life:1,s:.35,pop:1,c:0xffd068})}}
     else if(k==='❄️'){const s=Math.sin(t*40);P.tilt+=s*.05*env*A;P.side+=s*.02*env*A;P.fl[0].rz-=.4*env;P.fl[1].rz-=.4*env;P.fl[0].z+=.2*env;P.fl[1].z+=.2*env;P.sy*=1-.05*env;P.hx+=.15*env;if(c.rate(10)){AC3_fxW('flake',V3.pos.x+(Math.random()-.5)*2,3.2,V3.pos.z+(Math.random()-.5)*2,{vy:-.6,sway:.4,life:2,s:.12,spin:1.5,c:0xdff4ff})}}
     else if(k==='☕'){const sip=AC3_win(t,.4,.7,1.5,1.8);const mg=st.mug;if(mg){mg.position.set(.62-.37*sip,1.05+.67*sip,.42+.13*sip);mg.rotation.x=-.9*sip;mg.scale.setScalar(AC3_back(AC3_cl(t,0,.25))*(1-AC3_cl(t,2.1,2.4)))}AC3_reach(c,1,sip,.15,.55,-1.3);P.hx-=.25*sip;P.eyes=sip>.4?.2:1;if(c.once('s',t>.75))AC3_sfx('sip');if(c.rate(5)&&mg){const w=mg.getWorldPosition(AC3.v3);AC3_fxW('puff',w.x,w.y+.25,w.z,{vy:.45,life:.9,s:.1,s1:.3,op:.5})}}
-    else if(k==='🎉'){const j=AC3_bell(t,.05,.6);P.up+=j*.6*A;P.turn+=AC3_eio(AC3_cl(t,.05,.6))*AC3_PI*2*(AC3.rm?0:1);P.fl[0].rz+=2*env;P.fl[1].rz+=2*env;P.fl[0].y+=.3*env;P.fl[1].y+=.3*env;
+    else if(k==='🎉'){const j=AC3_bell(t,.05,.6);P.up+=j*.6*A;{const e=AC3_eio(AC3_cl(t,.05,.6));P.turn+=e<1?e*AC3_PI*2*(AC3.rm?0:1):0}P.fl[0].rz+=2*env;P.fl[1].rz+=2*env;P.fl[0].y+=.3*env;P.fl[1].y+=.3*env;
       if(c.once('cf',t>.3)){for(let i=0;i<34;i++){const h=c.head(.6);AC3_fxW('dot',h.x,h.y,h.z,{vx:(Math.random()-.5)*3.5,vy:2+Math.random()*2.5,vz:(Math.random()-.5)*3.5,g:4,drag:.8,life:1.6,s:.09,c:[0xff6ad5,0xffd068,0x5fd0b8,0x7aa8ff,0xe5484d][i%5]})}AC3_sfx('pop')}}
     else if(k==='💤'){const n=AC3_cl(t,.2,1);P.hx+=(.25+Math.sin(t*1.5)*.12)*n*env;P.eyes=1-n;P.sy*=1+Math.sin(t*1.6)*.03*n;P.fl[0].rz-=.15*n;P.fl[1].rz-=.15*n;if(t>.6&&c.every('z',.8,.6)){const h=c.head(.4);AC3_fxW('Z',h.x,h.y+.4,h.z,{vx:.1,vy:.4,sway:.3,life:1.8,s:.15,s1:.35,c:0xcfe0ff})}}
     else if(k==='sit'){const d=AC3_eio(AC3_cl(t,0,.35)),land=t>.35?AC3_damp(t-.35,1.8,6):0;P.wy-=.3*d;P.sy*=.84-land*.1*A;P.sx*=1.06+land*.06;P.sz*=1.06;P.lean-=.12*d;P.fl[0].rz+=.6*d;P.fl[1].rz+=.6*d;
       if(t>1.2){const cy=(t-1.2)%4,b=AC3_bell(cy,0,1.2);P.hy+=Math.sin(cy*2.6)*.5*b;P.tilt+=Math.sin(t*.9)*.03}AC3_breathe(c,1.4)}
-    else if(k==='dance'){const st2=P_ds(),b=Math.abs(Math.sin(t*AC3_PI*2.1));if(st2===2){P.turn+=t*5*(AC3.rm?.3:1);P.up+=b*.18*A;P.fl[0].rz+=1.6;P.fl[1].rz+=1.6}
+    else if(k==='dance'){const st2=P_ds(),b=Math.abs(Math.sin(t*AC3_PI*2.1));if(st2===2){P.turn+=AC3_wrap(t*5*(AC3.rm?.3:1));P.up+=b*.18*A;P.fl[0].rz+=1.6;P.fl[1].rz+=1.6}
       else if(st2===3){P.side+=Math.sin(t*AC3_PI*1.05)*.35*A;P.tilt+=Math.sin(t*AC3_PI*1.05)*.18*A;P.fl[0].rz+=1+Math.sin(t*8)*.5;P.fl[1].rz+=1-Math.sin(t*8)*.5;P.hz-=Math.sin(t*AC3_PI*1.05)*.2}
       else{P.up+=b*.25*A;P.sy*=1-(1-b)*.08;P.fl[0].rz+=(Math.sin(t*13)>0?1.8:.4);P.fl[1].rz+=(Math.sin(t*13)>0?.4:1.8);P.hz+=Math.sin(t*AC3_PI*2.1)*.15}
       P.eyes=(t%1.6)<.8?.35:1;if(c.every('n',.48)){const h=c.head(.6);AC3_fxW(Math.random()<.5?'♪':'♫',h.x+(Math.random()-.5),h.y,h.z+(Math.random()-.5),{vy:.6,sway:.4,life:1.3,s:.2,s1:.28,pop:1,c:[0xffd068,0xff6ad5,0x5fd0b8,0x7aa8ff][Math.floor(Math.random()*4)]})}}
@@ -8540,7 +8555,7 @@ function AC3_begin(a){const h=a.kind==='furn'?AC3_H[a.k]:a.kind==='emote'?AC3_H.
   AC3.st={a,h,fired:{},m:undefined,from:AC3.from&&T-AC3.from.t<.6?AC3.from:null,pgProps:null}}
 function AC3_unmake(){const st=AC3.st;if(!st)return;const c=AC3.c;try{if(st.h&&st.h.stop&&st.made)st.h.stop(c)}catch(e){console.warn('AC3 stop',e)}
   if(AC3.rig)freeChildren(AC3.rig);if(st.pgProps)for(const o of st.pgProps){if(o.parent)o.parent.remove(o);disposeTree(o)}st.pgProps=null;st.made=false;AC3_light(c,0);AC3_spill(c,0)}
-function AC3_stop(){if(AC3.st){AC3_unmake();AC3_copy(AC3.P,AC3.rel);AC3.relW=1}AC3.st=null;AC3.id=0}
+function AC3_stop(){if(AC3.st){AC3_unmake();AC3_copy(AC3.P,AC3.rel);AC3.rel.turn=AC3_wrap(AC3.rel.turn);AC3.relW=1}AC3.st=null;AC3.id=0}
 function AC3_run(a,dt,now){const st=AC3.st,c=AC3.c,pg=V3.peng;if(!st||!st.h||!pg)return;const m=a.f?V3.fgroups.get(a.f)||null:null;
   if(a.kind==='furn'&&!m)return;
   if(m){AC3.rig.position.copy(m.position);AC3.rig.rotation.set(0,m.rotation.y,0);AC3.rig.scale.set(1,1,1)}else{AC3.rig.position.set(V3.pos.x,0,V3.pos.z);AC3.rig.rotation.set(0,V3.dir,0)}AC3.rig.updateMatrixWorld(true);
@@ -8548,6 +8563,8 @@ function AC3_run(a,dt,now){const st=AC3.st,c=AC3.c,pg=V3.peng;if(!st||!st.h||!pg
   AC3_snap();c.posts.length=0;Object.assign(c,{t:T-a.t0,dt,now,a,f:a.f,k:a.k,m,st,P:AC3_zero(AC3.P),pg,rig:AC3.rig,hideHeld:false});
   if(!st.made){st.made=true;try{st.h.make&&st.h.make(c)}catch(e){console.warn('AC3 make',a.k,e)}}
   try{st.h.run(c)}catch(e){if(!st.err){st.err=1;console.warn('AC3 run',a.k,e)}}
+  if(st.from&&!AC3_OWNHOP[a.k]&&a.kind==='furn'){const e=AC3_eio(AC3_cl(c.t,0,.38));if(e<1){const P=c.P,dx=st.from.x-V3.pos.x,dz=st.from.z-V3.pos.z;if(Math.hypot(dx,dz)>.25){P.wx+=dx*(1-e);P.wz+=dz*(1-e);P.wy+=Math.sin(e*AC3_PI)*.25}
+    const cur=V3.sit&&V3.sit.lie&&m?m.rotation.y:V3.dir;P.turn+=AC3_wrap(st.from.dir-cur)*(1-e)}}
   AC3_apply(c.P,1);if(c.posts.length){pg.updateMatrixWorld(true);for(const fn of c.posts){try{fn()}catch(e){if(!st.err){st.err=1;console.warn('AC3 post',a.k,e)}}}c.posts.length=0}if(c.hideHeld&&H3){if(H3.mug)H3.mug.visible=false;if(H3.plate)H3.plate.visible=false}}
 /* smoother sips/bites for held drinks & food (held3 snaps between two poses) */
 function AC3_held(now){if(typeof H3==='undefined'||!H3.mug||!held||!V3.peng)return;const o=held.food?H3.plate:H3.mug;if(!o||!o.visible)return;const ph=held.t%6,s=AC3_win(ph,4.25,4.7,5.55,5.95);
@@ -8555,7 +8572,7 @@ function AC3_held(now){if(typeof H3==='undefined'||!H3.mug||!held||!V3.peng)retu
   const h=V3.peng.userData.head;if(h){h.rotation.x=held.food?Math.abs(Math.sin(now/90))*.12*s:-.22*s;h.children.forEach(m=>{if(m.userData.eye)m.scale.y=s>.5?.25:1})}
   if(held.food&&s>.7&&Math.random()<.15){const w=o.getWorldPosition(AC3.v3);AC3_fxW('dot',w.x,w.y+.1,w.z,{vx:(Math.random()-.5)*.8,vy:.6,g:4,life:.5,s:.05,c:0xe0a63a})}}
 /* ambient: snow machines keep snowing, fairy lights twinkle */
-function AC3_ambient(now){const cur=AC3.st&&AC3.st.a;for(const[f,m]of V3.fgroups){if(f.k==='snowmach'&&f.on&&Math.random()<.35){const w=m.localToWorld(AC3.v3.set((Math.random()-.5)*.4,2.35,0));AC3_fxW('flake',w.x,w.y,w.z,{vx:(Math.random()-.5)*1.2,vy:1.4+Math.random(),vz:(Math.random()-.5)*1.2,g:1.2,drag:.5,life:2.4,s:.09,s1:.13,spin:1.5,c:0xffffff})}
+function AC3_ambient(now){const cur=AC3.st&&AC3.st.a;for(const[f,m]of V3.fgroups){if(f.k==='snowmach'&&f.on&&Math.random()<.2){const w=m.localToWorld(AC3.v3.set((Math.random()-.5)*.4,2.35,0));AC3_fxW('flake',w.x,w.y,w.z,{vx:(Math.random()-.5)*1.2,vy:1.4+Math.random(),vz:(Math.random()-.5)*1.2,g:1.2,drag:.5,life:2.4,s:.09,s1:.13,spin:1.5,c:0xffffff})}
   if(f.k==='shower'&&!m.userData.ac3glass){const ds=['doorLeft_3','doorRight_3'].map(n=>m.getObjectByName(n)).filter(Boolean);if(ds.length){m.userData.ac3glass=1;
     for(const d of ds)d.traverse(o=>{if(o.userData.ink){o.visible=false;return}if(o.isMesh&&o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(x=>{const l=x.color?x.color.r+x.color.g+x.color.b:0;if(l>1.2){x.transparent=true;x.opacity=.28;x.depthWrite=false;x.color&&x.color.lerp(new THREE.Color('#cfe6f7'),.6);x.needsUpdate=true}})}})}}
   if(f.k==='fairy'&&f.on!==false&&!(cur&&cur.f===f)&&!V3.decor)m.children.forEach(o=>{if(o.userData.tw!=null&&o.material&&o.material.emissive)o.material.emissiveIntensity=1.1+Math.sin(now/1000*2.2+o.userData.tw*1.3)*.35})}}
@@ -8577,12 +8594,11 @@ function AC3_frame(now){if(!V3.open||!V3.peng){if(AC3_wasOpen){AC3_wasOpen=false
 const _anim3AC3=anim3;anim3=function(now){_anim3AC3.apply(this,arguments);try{AC3_frame(now)}catch(e){if(!AC3.err){AC3.err=1;console.warn('AC3 frame',e)}}};
 /* use3D: remember where you stood (for hop-in transitions) and start an ACT for things that bypass useFurn in 3D (seats, bed, tub, shower, shelf) */
 const _use3DAC3=use3D;use3D=function(f){const from={x:V3.pos.x,z:V3.pos.z,dir:V3.dir,t:T},before=ACT.cur;const r=_use3DAC3.apply(this,arguments);
-  try{AC3.from=from;const k=f&&f.k;if(k&&FURN[k]&&k!=='annexdoor'&&ACT.cur===before){const seat={chair:1,sofa:1,bed:1,cafeset:1,tub:1}[k];if(seat||k==='shower'||k==='shelf'||AC3_H[k])actStart('furn',k,{f,dur:seat||k==='shelf'?Infinity:k==='shower'?6:undefined,data:seat?{sit:1}:null})}
+  try{AC3.from=from;const k=f&&f.k;if(k==='chair'||k==='sofa'||k==='cafeset')AC3_seatPlace(f);if(k==='tub'&&V3.sit&&V3.sit.f===f){V3.sit.lie=false;V3.sit.h=.15;V3.sit.tub=1;V3.dir=V3.fgroups.get(f).rotation.y+AC3_PI/2}if(k&&FURN[k]&&k!=='annexdoor'&&ACT.cur===before){const seat={chair:1,sofa:1,bed:1,cafeset:1,tub:1}[k];if(seat||k==='shower'||k==='shelf'||AC3_H[k])actStart('furn',k,{f,dur:seat||k==='shelf'?Infinity:k==='shower'?6:undefined,data:seat?{sit:1}:null})}
     else if(ACT.cur&&ACT.cur!==before&&{chair:1,sofa:1,bed:1,cafeset:1,tub:1}[k]){ACT.cur.dur=Infinity;ACT.cur.data=Object.assign({},ACT.cur.data,{sit:1})}}catch(e){}return r};
 /* tapping a front-facing piece walks you to its front, so you face the door / burner / screen */
 const _ptrUp3AC3=ptrUp3;ptrUp3=function(e){let f=null;try{const p=V3.ptr;if(p&&p.moved<=5&&!V3.decor&&!V3.drag)f=pickFurn(e)}catch(_){}_ptrUp3AC3.apply(this,arguments);
-  try{if(f&&AC3_FRONT[f.k]!=null&&V3.target&&V3.target.then&&!V3.decor){const m=V3.fgroups.get(f);if(m){const ry=FURN[f.k].wall?0:m.rotation.y,d=FURN[f.k].wall?AC3_FRONT[f.k]:AC3_FRONT[f.k]+.95;const tx=m.position.x+Math.sin(ry)*d,tz=(FURN[f.k].wall?-5.95:m.position.z)+Math.cos(ry)*d;
-    if(inRoom3(tx,tz)||inBal3(tx,tz)){V3.target.x=clamp(tx,-11.3,11.3);V3.target.z=clamp(tz,-5.2,5.5)}}}}catch(_){}};
+  try{if(f&&AC3_FRONT[f.k]!=null&&V3.target&&V3.target.then&&!V3.decor){const q=AC3_spot(f);if(q&&(inRoom3(q.x,q.z)||inBal3(q.x,q.z))){V3.target.x=clamp(q.x,-11.3,11.3);V3.target.z=clamp(q.z,-5.2,5.5)}}}catch(_){}};
 
 
 /* ================= v59: live window views everywhere (2D cabin, 2D + 3D café) ================= */

@@ -8678,6 +8678,12 @@ function cwWallDrag(e,f,F){const ww=fdim(f).w/40,cands=[['b',new THREE.Plane(new
 /* 2D shows only the back wall: decorations hung on other walls stay in 3D (and are skipped by 2D taps) */
 function cwOnBack(f){return!f.wl||f.wl==='b'}
 
+/* ================= v62: dancing stops when you walk away (2D, 3D cabin, 3D island); the bottom bar sits above the 3D views ================= */
+(()=>{const st=document.createElement('style');st.textContent='#bar{z-index:6}';document.head.appendChild(st)})();
+const _updateDNC=update;update=function(dt){_updateDNC.apply(this,arguments);
+  if(!(P.dance>0))return;const walking3=typeof V3!=='undefined'&&V3.open&&V3.walking;
+  if(walking3||Math.hypot(P.tx-P.x,P.ty-P.y)>3){P.dance=0;P.bubble='';P.bt=0;try{const a=actNow();if(a&&a.kind==='emote')actEnd(a.id)}catch(e){}if(typeof sendPresence==='function')sendPresence(true)}};
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

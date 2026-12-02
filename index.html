@@ -8684,6 +8684,46 @@ const _updateDNC=update;update=function(dt){_updateDNC.apply(this,arguments);
   if(!(P.dance>0))return;const walking3=typeof V3!=='undefined'&&V3.open&&V3.walking;
   if(walking3||Math.hypot(P.tx-P.x,P.ty-P.y)>3){P.dance=0;P.bubble='';P.bt=0;try{const a=actNow();if(a&&a.kind==='emote')actEnd(a.id)}catch(e){}if(typeof sendPresence==='function')sendPresence(true)}};
 
+/* ================= v63: your partner / date has a life of their own: wanders the room, can walk with you, or say goodbye ================= */
+/* S.pfollow: true = walks right beside you (always while holding flippers). Otherwise they explore the room on their own and drift back now and then. */
+const PRW={tx:null,ty:null,wait:1,room:null};
+function prFollow(){return!!(S.hold||S.pfollow)}
+function prBounds(){const w=ROOMS[room]&&ROOMS[room].walk;return w&&w.length===4?w:[60,900,380,580]}
+const _partnerUpdW=partnerUpd;partnerUpd=function(dt){
+  if(!comp()||!inGame||DATE||prFollow()||CUD)return _partnerUpdW.apply(this,arguments);
+  if(PR.bt>0)PR.bt-=dt;
+  if(typeof DATE_LINGER!=='undefined'&&DATE_LINGER&&!DATE){const L=DATE_LINGER;if(room!==L.room){lingerEnd(false);return}L.t-=dt;if(L.t<=0){lingerEnd(true);return}}
+  const[x0,x1,y0,y1]=prBounds();
+  if(PRW.room!==room||Math.hypot(P.x-PR.x,P.y-PR.y)>520){PRW.room=room;PR.x=clamp(P.x-P.dir*50,x0,x1);PR.y=clamp(P.y-4,y0,y1);PRW.tx=null;PRW.wait=1+Math.random()*2}
+  if(PRW.tx==null){PRW.wait-=dt;PR.moving=false;if(Math.abs(P.x-PR.x)>4&&Math.random()<dt*.6)PR.dir=P.x>PR.x?1:-1;
+    if(PRW.wait<=0){const near=Math.random()<.45||Math.hypot(P.x-PR.x,P.y-PR.y)>320;
+      const cx=near?P.x+(Math.random()<.5?-1:1)*(50+Math.random()*60):x0+Math.random()*(x1-x0),cy=near?P.y+(Math.random()-.5)*40:y0+Math.random()*(y1-y0);
+      PRW.tx=clamp(cx,x0+10,x1-10);PRW.ty=clamp(cy,y0+5,y1-5)}}
+  else{const dx=PRW.tx-PR.x,dy=PRW.ty-PR.y,d=Math.hypot(dx,dy);
+    if(d<4){PRW.tx=null;PRW.wait=2.5+Math.random()*5;PR.moving=false;PR.dir=Math.abs(P.x-PR.x)>4?(P.x>PR.x?1:-1):PR.dir;
+      if(Math.random()<.25&&!busy())pSay(['ooh, look at this!','*hums a little tune*','this place is cute','come here, look!','♥'][Math.floor(Math.random()*5)])}
+    else{const sp=95*dt;PR.x+=dx/d*Math.min(sp,d);PR.y+=dy/d*Math.min(sp,d);PR.dir=dx>0?1:-1;PR.moving=true}}
+  PR.talk-=dt;if(PR.talk<=0){PR.talk=22+Math.random()*18;if(!busy())pSay(pLine())}};
+/* 3D cabin: the partner walks to their own spot instead of being glued to you */
+const _anim3PRW=anim3;anim3=function(now){const r=_anim3PRW.apply(this,arguments);try{if(V3.partner&&S.partner&&!prFollow()&&!DATE){const q=V3.partner.position,tx=UX(PR.x),tz=clamp(UZ(PR.y),-5,5.5);
+    const dx=tx-q.x,dz=tz-q.z,d=Math.hypot(dx,dz);q.x+=dx*.12;q.z+=dz*.12;if(d>.15){V3.partner.rotation.y=Math.atan2(dx,dz);V3.partner.rotation.z=Math.sin(now/1000*12)*.08}else{V3.partner.rotation.z=0;V3.partner.rotation.y=Math.atan2(V3.pos.x-q.x,V3.pos.z-q.z)}}}catch(e){}return r};
+/* a small menu: walk together, explore, or say goodbye */
+function openCompMenu(){const c=comp();if(!c)return;const isP=!!S.partner&&!COMP;const lingering=typeof DATE_LINGER!=='undefined'&&DATE_LINGER&&COMP;
+  modal(`<h2>${esc(c.name)}</h2><p>${prFollow()?'Walking right beside you.':'Exploring nearby on their own.'}</p><div class="row">
+    <button class="btn${prFollow()?'':' primary'}" id="cmWith">Walk with me</button><button class="btn${prFollow()?' primary':''}" id="cmFree">Go explore</button>
+    ${lingering?'<button class="btn" id="cmBye">Say goodbye</button>':''}${isP?'<button class="btn" id="cmMore">More…</button>':''}</div>`);
+  $('cmWith').onclick=()=>{S.pfollow=true;save();closeModal();pSay(['right behind you!','lead the way ♥','coming!'][Math.floor(Math.random()*3)])};
+  $('cmFree').onclick=()=>{S.pfollow=false;S.hold=false;save();closeModal();PRW.tx=null;PRW.wait=.3;pSay(['i\'ll look around!','see you in a bit ♥','ooh, what\'s over there?'][Math.floor(Math.random()*3)])};
+  if($('cmBye'))$('cmBye').onclick=()=>{closeModal();lingerEnd(true)};if($('cmMore'))$('cmMore').onclick=()=>openPartner()}
+/* tap your partner/date in 2D to open it */
+cv.addEventListener('pointerdown',e=>{if(!comp()||!inGame||DATE||decor||busy()||trans)return;const[mx,my]=toLocal(e);const s=sc(PR.y);
+  if(Math.abs(mx-PR.x)<26*s+6&&my<PR.y+10&&my>PR.y-80*s){e.stopImmediatePropagation();blip&&blip();openCompMenu()}},true);
+/* partner panel gets the same choice */
+const _openPartnerW=openPartner;openPartner=function(){_openPartnerW.apply(this,arguments);const h=$('paHold');if(!h||!S.partner)return;
+  const b=document.createElement('button');b.className='btn';b.textContent=prFollow()?'Let them explore':'Walk with me';b.onclick=()=>{if(prFollow()){S.pfollow=false;S.hold=false}else S.pfollow=true;save();closeModal();pSay(prFollow()?'lead the way ♥':'i\'ll look around!')};h.parentNode.insertBefore(b,h.nextSibling)};
+/* ♥ button while a date is hanging out with you (no partner yet) */
+try{const bl=$('bLove'),old=bl.onclick;bl.onclick=e=>{if(COMP&&typeof DATE_LINGER!=='undefined'&&DATE_LINGER&&!DATE){sfx.pop&&sfx.pop();openCompMenu();return}return old.call(bl,e)}}catch(e){}
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

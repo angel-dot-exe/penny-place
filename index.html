@@ -6533,8 +6533,9 @@ function ppTune(st,scene){const night=typeof isNight==='function'?isNight():fals
   st.bloom.strength=night?.45:indoor?.24:.18;st.bloom.radius=.45;st.bloom.threshold=night?.7:indoor?.93:.94}
 function ppBuild(r,scene,cam,mode){const st=r.__pp;ppFree(st);const size=r.getSize(new THREE.Vector2()),pr=r.getPixelRatio();
   const rt=new THREE.WebGLRenderTarget(size.x*pr,size.y*pr,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:THREE.HalfFloatType});
-  const comp=new THREE.EffectComposer(r,rt);comp.setPixelRatio(pr);comp.setSize(size.x,size.y);
-  let base;if(mode==='full'){base=new THREE.SSAOPass(scene,cam,size.x*pr,size.y*pr);base.kernelRadius=.55;base.minDistance=.0008;base.maxDistance=.03;base.kernelSize=16;st.ao=base;
+  const dtex=()=>{const d=new THREE.DepthTexture(size.x*pr,size.y*pr);d.type=THREE.UnsignedIntType;return d};rt.depthTexture=dtex();/* 24-bit depth: the default 16-bit makes close layers (floor + rugs) flicker into stripes */
+  const comp=new THREE.EffectComposer(r,rt);comp.renderTarget2.depthTexture=dtex();comp.setPixelRatio(pr);comp.setSize(size.x,size.y);
+  let base;if(mode==='full'){base=new THREE.SSAOPass(scene,cam,size.x*pr,size.y*pr);base.kernelRadius=.55;base.minDistance=.0008;base.maxDistance=.03;base.kernelSize=16;st.ao=base;try{base.beautyRenderTarget.depthTexture=dtex();if(base.normalRenderTarget.depthTexture)base.normalRenderTarget.depthTexture.type=THREE.UnsignedIntType}catch(e){}
     /* the normal/depth pass must skip invisible click boxes and cartoon outline shells, or they smear the shading */
     const ro=base.renderOverride.bind(base);base.renderOverride=function(rr,mat,tgt,cc,ca){if(mat!==base.normalMaterial)return ro(rr,mat,tgt,cc,ca);const hid=[];
       base.scene.traverse(o=>{if(!o.visible)return;const m=o.material;if(o.userData&&(o.userData.ink||o.userData.pick)||o.isPoints||o.isSprite||(m&&!Array.isArray(m)&&(m.visible===false||m.side===THREE.BackSide||(m.transparent&&m.opacity<.6)))){o.visible=false;hid.push(o)}});
@@ -6557,7 +6558,9 @@ function ppAttach(r,isMain){if(!r||r.__pp)return;const orig=r.render.bind(r);con
       st.slow=dt>22?st.slow+1:Math.max(0,st.slow-1);if(st.slow>90&&mode==='full'&&!S.pp){S.pp='glow';save();st.slow=0;toast('3D effects lowered to keep things smooth')}}
     catch(e){console.warn('post-processing error',e);PP.fail=true;ppFree(st);orig(scene,cam)}finally{st.busy=false}}}
 /* hook both renderers as soon as they exist */
-setInterval(()=>{if(typeof W3!=='undefined'&&W3.r&&!W3.r.__pp)ppAttach(W3.r,s=>s===W3.scene)},500);/* the cabin view keeps its own look (its renderer setup does not combine well with these passes) */
+setInterval(()=>{if(typeof W3!=='undefined'&&W3.r&&!W3.r.__pp)ppAttach(W3.r,s=>s===W3.scene);if(typeof V3!=='undefined'&&V3.r&&V3.scene&&!V3.r.__pp){ppAttach(V3.r,s=>s===V3.scene);ppFixShadows(V3.scene)}},500);
+/* without the screen's built-in multisampling, shadow 'acne' shows as stripes: add a little shadow bias */
+function ppFixShadows(scene){scene.traverse(o=>{if(o.isLight&&o.castShadow&&o.shadow){if(o.isPointLight){o.shadow.bias=-.004;if('normalBias' in o.shadow)o.shadow.normalBias=.04}else{o.shadow.bias=-.0006;if('normalBias' in o.shadow)o.shadow.normalBias=.03}}})}
 /* Settings: choose the 3D effects level */
 const _openSettingsPP=openSettings;openSettings=function(){_openSettingsPP();const body=$('mBody');const labs=[...body.querySelectorAll('p.label')];const g=labs.find(p=>/graphics/i.test(p.textContent));if(!g)return;
   const tabs=g.nextElementSibling;const m=ppMode();

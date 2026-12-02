@@ -7427,9 +7427,9 @@ function AC2_parts(dt){let any=0;
   ctx.globalAlpha=1;ctx.lineCap='butt';return any}
 
 /* ---- pose state: target (T) and applied (A, blended by AC2.w) ---- */
-function AC2_newPose(){return{on:0,snap:0,lean:0,sx:0,sy:0,dx:0,dy:0,nf:null,ff:null,eye:0,prop:null,fprop:null,body:null,clip:null,dir:0,noHeld:0,nfAbs:AC2_REST,nfD:0,ffAbs:AC2_REST}}
+function AC2_newPose(){return{on:0,snap:0,lean:0,sx:0,sy:0,dx:0,dy:0,nf:null,ff:null,eye:0,prop:null,fprop:null,body:null,clip:null,dir:0,noHeld:0,nfAbs:AC2_REST,nfD:0,ffAbs:AC2_REST,bedH:null,bedClip:0}}
 const AC2_T=AC2_newPose(),AC2_A=AC2_newPose(),AC2_L=AC2_newPose();
-function AC2_reset(q){q.on=0;q.snap=0;q.lean=q.sx=q.sy=q.dx=q.dy=0;q.nf=q.ff=null;q.eye=0;q.prop=q.fprop=q.body=null;q.clip=null;q.dir=0;q.noHeld=0}
+function AC2_reset(q){q.on=0;q.snap=0;q.lean=q.sx=q.sy=q.dx=q.dy=0;q.nf=q.ff=null;q.eye=0;q.prop=q.fprop=q.body=null;q.clip=null;q.dir=0;q.noHeld=0;q.bedH=null;q.bedClip=0}
 
 /* ---- props drawn at a flipper tip (upright frame, +x = facing direction) ---- */
 function AC2_capture(slot,lx,ly){const m=ctx.getTransform(),o=AC2[slot];o.x=(m.a*lx+m.c*ly+m.e)/KS;o.y=(m.b*lx+m.d*ly+m.f)/KS;AC2.cap[slot]=T}
@@ -7472,7 +7472,7 @@ function AC2_heldPose(Q){if(!held||(P.sit&&P.sit.lie)||P.act)return false;const 
 function AC2_lookPose(Q,st){const t=st.t,k=AC2_bell(t,0,.35,1.8,2.4);Q.lean=.06*k;Q.nf=AC2_mix(AC2_REST,-1.5+Math.sin(T*5)*.12,AC2_bell(t,.1,.4,1.0,1.4));Q.eye=t>.9?2:0;Q.dy=-3*AC2_bell(t,1.0,1.15,1.25,1.45);return true}
 function AC2_reach(Q,t,a,b,c,d,ang){const k=AC2_bell(t,a,b,c,d);Q.nf=AC2_mix(Q.nf==null?AC2_REST:Q.nf,ang,k);return k}
 function AC2_tiptoe(Q,k){Q.sy+=.045*k;Q.dy-=3*k}
-function AC2_wipePose(Q,st,dur){const t=st.t,wp=AC2_bell(t,0,.3,dur-.4,dur);Q.nf=AC2_mix(AC2_REST,-1.35+Math.sin(T*8)*.3,wp);Q.dx=Math.sin(T*8)*2.2*wp*st.dir;Q.lean=.1*wp;Q.prop=wp>.05?AC2_PROP.cloth:null;Q.eye=t>dur-.7?2:AC2_blink();return true}
+function AC2_wipePose(Q,st,dur){const t=st.t,wp=AC2_bell(t,0,.3,dur-.4,dur);Q.nf=AC2_mix(AC2_REST,-2.15+Math.sin(T*8)*.28,wp);Q.dx=Math.sin(T*8)*2.2*wp*st.dir;Q.lean=.1*wp;AC2_tiptoe(Q,wp*.7);Q.prop=wp>.05?AC2_PROP.cloth:null;Q.eye=t>dur-.7?2:AC2_blink();return true}
 function AC2_wipeOver(st,dt){const t=st.t;if(t<.3)return;if(AC2_rate('wp',7,dt)&&T-AC2.cap.tip<.1)AC2_emit('spark',AC2.tip.x+(Math.random()-.5)*12,AC2.tip.y-2+(Math.random()-.5)*6,0,-12,.55,4.5,'#fffbe0')}
 function AC2_gloss(w,y,t,a,b){const k=AC2_seg(t,a,b);if(k<=0||k>=1)return;const x=-w/2+k*(w+30)-15;ctx.save();ctx.globalAlpha=.65*Math.sin(k*Math.PI);ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(x,y-4);ctx.lineTo(x+10,y-4);ctx.lineTo(x+4,y+6);ctx.lineTo(x-6,y+6);ctx.closePath();ctx.fill();ctx.restore()}
 /* swing a door hinged at xh (hs = direction from hinge to the free edge when closed: free = xh+hs*w) */
@@ -7578,11 +7578,16 @@ AC2_K.toilet={
   post(f,st){const o=f.o||0;if(o===1||o===3)return;const t=st.t,k=AC2_eo(AC2_seg(t,0,.35));if(k>0){ctx.fillStyle='#ffffff';ctx.strokeStyle=INK;ctx.lineWidth=1.8;
       if(k<.5){ctx.beginPath();ctx.ellipse(0,-30-k*8,22,10*(1-2*k)+.5,0,0,6.283);ctx.fill();ctx.stroke()}else{const h=28*(2*k-1);rr(-20,-40-h,40,h+2,8);ctx.fill();ctx.stroke()}}
     const ft=T-(f.flush||-9);if(ft<2.2){const a=AC2_bell(ft,0,.2,1.4,2.2);ctx.save();ctx.translate(0,-30);ctx.scale(1,.4);ctx.strokeStyle=`rgba(80,170,240,${.85*a})`;ctx.lineWidth=2.2;for(let i=0;i<3;i++){const r0=ft*14+i*2.1;ctx.beginPath();ctx.arc(0,0,13-i*3.5,r0,r0+2.2);ctx.stroke()}ctx.restore()}},
-  over(st){if(AC2_cue(st,'clean',2.0)){const f=st.f;AC2_burst('spark',f.x,f.y-60,7,50,.8,5,['#fffbe0','#bfe6ff'],0,30)}}
+  over(st){const f=st.f;if(AC2_cue(st,'clean',2.0))AC2_burst('spark',f.x,f.y-60,7,50,.8,5,['#fffbe0','#bfe6ff'],0,30)}
 };
+/* while seated on a toilet, redraw its bowl front over the penguin so it reads as sitting ON the seat */
+function AC2_toiletFront(){if(!P.sit||P.moving||room!=='home')return;for(const f of S.furn){if(f.k!=='toilet'||Math.abs(P.x-f.x)>8||Math.abs(P.y-f.y-1)>3)continue;const o=f.o||0;if(o===1||o===3)return;
+  ctx.save();ctx.translate(f.x,f.y);ctx.fillStyle='#f4f7fb';ctx.strokeStyle=INK;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,-30,22,10,0,0,Math.PI);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle=lg(0,-24,0,0,'#ffffff','#dfe6ef');poly([-14,-23,14,-23,9,0,-9,0]);ctx.beginPath();ctx.moveTo(-14,-23);ctx.lineTo(-9,0);ctx.lineTo(9,0);ctx.lineTo(14,-23);ctx.stroke();ctx.restore();return}}
+
 /* ---------- kitchen counter: chop chop ---------- */
 AC2_K.kcounter={
-  pose(Q,st){const t=st.t,k=AC2_bell(t,0,.2,1.6,2);Q.nf=AC2_mix(AC2_REST,-1.5+.45*Math.abs(Math.sin(t*9)),k);Q.lean=.1*k;Q.prop=k>.05?AC2_PROP.knife:null;Q.eye=t>1.5?2:0;Q.dy=-Math.abs(Math.sin(t*9))*.8*k;return true},
+  pose(Q,st){const t=st.t,k=AC2_bell(t,0,.2,1.6,2);Q.nf=AC2_mix(AC2_REST,-2.3+.45*Math.abs(Math.sin(t*9)),k);Q.lean=.1*k;AC2_tiptoe(Q,k*.6);Q.prop=k>.05?AC2_PROP.knife:null;Q.eye=t>1.5?2:0;Q.dy=-Math.abs(Math.sin(t*9))*.8*k;return true},
   over(st,dt){const f=st.f,t=st.t;if(t>.2&&t<1.6){let n=AC2_rate('ch',9,dt);while(n--)AC2_emit('dot',f.x-23+(Math.random()-.5)*20,f.y-72,(Math.random()-.5)*70,-50-Math.random()*40,.5,2.2,['#e5484d','#5fa878','#ffd068'][Math.floor(Math.random()*3)],380)}}
 };
 AC2_K.kisland={pose(Q,st){return AC2_wipePose(Q,st,2)},post(f,st){AC2_gloss(fdim(f).w,-60,st.t,1.2,2)},over:AC2_wipeOver};
@@ -7619,7 +7624,7 @@ AC2_K.dishw={
   pose(Q,st){const t=st.t;Q.lean=.26*AC2_bell(t,0,.25,.75,1.0)-.05*AC2_bell(t,1.5,1.7,3.6,4);Q.nf=AC2_mix(AC2_REST,-1.0,AC2_bell(t,.05,.25,.65,.9));Q.nf=AC2_mix(Q.nf,-1.6,AC2_bell(t,1.1,1.22,1.3,1.45));Q.prop=t>.05&&t<.62?AC2_PROP.plate:null;Q.eye=t>3.7?2:AC2_blink();Q.dy=-4*AC2_bell(t,3.75,3.85,3.9,4);return true},
   pre(f,st){const t=st.t;if(t>1.3&&t<3.8)ctx.translate(Math.sin(T*55)*AC2_m(.7),0)},
   post(f,st){const t=st.t,D=AC2_bell(t,.02,.3,.7,.95);if(D>.01){ctx.fillStyle='#2a2f3a';ctx.fillRect(-30,-50,60,46);ctx.strokeStyle='#9aa4b4';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-28,-16);ctx.lineTo(28,-16);ctx.moveTo(-28,-34);ctx.lineTo(28,-34);ctx.stroke();
-      ctx.fillStyle='#f4f7fb';for(let i=0;i<(t>.55?5:4);i++)ell(-20+i*10,-26,2.4,9);ctx.fillStyle=lg(0,-4,0,24,'#e9eef6','#b9c2cf');poly([-34,-4,34,-4,34+5*D,-4+24*D,-34-5*D,-4+24*D]);ctx.strokeStyle=INK;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-34,-4);ctx.lineTo(34,-4);ctx.lineTo(34+5*D,-4+24*D);ctx.lineTo(-34-5*D,-4+24*D);ctx.closePath();ctx.stroke()}
+      ctx.fillStyle='#f4f7fb';for(let i=0;i<(t>.55?5:4);i++)ell(-20+i*10,-26,2.4,9);const room=AC2_cl(584-f.y,0,24),hy=-4-(24-room)*D,L=24*D;ctx.fillStyle=lg(0,hy,0,hy+L,'#e9eef6','#b9c2cf');poly([-34,hy,34,hy,34+6*D,hy+L,-34-6*D,hy+L]);ctx.strokeStyle=INK;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-34,hy);ctx.lineTo(34,hy);ctx.lineTo(34+6*D,hy+L);ctx.lineTo(-34-6*D,hy+L);ctx.closePath();ctx.stroke();ctx.fillStyle='#9aa4b4';ctx.fillRect(-18,hy+L*.55,36,3*D)}
     if(t>1.3&&t<3.8){ctx.fillStyle=Math.sin(T*10)>0?'#5fd0b8':'#2a6a5a';circ(22,-56,3);ctx.fillStyle='rgba(95,208,184,.25)';circ(22,-56,7)}},
   over(st,dt){const f=st.f,t=st.t;if(t>1.4&&t<3.8){let n=AC2_rate('dw',6,dt);while(n--)AC2_emit('bub',f.x-28+Math.random()*56,f.y-64,(Math.random()-.5)*10,-18-Math.random()*14,1.2,2+Math.random()*2.5,'rgba(190,230,255,.95)',0)}
     if(AC2_cue(st,'done',3.8)){AC2_burst('puff',f.x,f.y-64,7,30,1.4,7,['#ffffff'],-8);AC2_burst('spark',f.x,f.y-40,8,50,.8,5,['#fffbe0','#bfe6ff'],0,20);AC2_sfx('ding')}},
@@ -7673,9 +7678,21 @@ AC2_K.cafeset={pose(Q,st){const t=st.t;AC2_hop(Q,st,.3,12);const ph=t%5,sip=t>1.
   over(st,dt){AC2_poofOver(st);if(T-AC2.cap.tip<.1&&AC2_T.prop===AC2_PROP.cup){let n=AC2_rate('cs',3,dt);while(n--)AC2_emit('puff',AC2.tip.x,AC2.tip.y-12,(Math.random()-.5)*6,-18,1,2.5,'#ffffff',-3,.45)}}};
 /* ---------- bed: hop in, pillow squash, blanket pulled up, breathing, Zzz ---------- */
 AC2_K.bed={
-  pose(Q,st){const t=st.t;AC2_hop(Q,st,.35,20);Q.sy+=Math.sin(T*1.6)*.02;Q.eye=t<.6?2:1;Q.body=AC2_BODY.blanket;return true},
+  pose(Q,st){const t=st.t,f=st.f,o=f.o||0;AC2_hop(Q,st,.35,20);Q.eye=t<.6?2:1;
+    if(o!==0){Q.sy+=Math.sin(T*1.6)*.02;Q.body=AC2_BODY.blanket;return true}
+    /* front view: tuck in properly - head on a pillow, body under the quilt */
+    if(AC2.bedU!==st.uid){AC2.bedU=st.uid;AC2.bedX=AC2.jump.dx>=0?1:-1}const s=sc(P.y),px=AC2.bedX*(fdim(f).w/2-40);
+    Q.dx+=(px)*AC2_eio(AC2_seg(t,0,.35));Q.dir=AC2.bedX>0?-1:1;Q.bedH=62/s-60.7+Math.sin(T*1.6)*.6;Q.bedClip=f.y-8;Q.lean=.16+Math.sin(T*1.6)*.015;Q.sy+=Math.sin(T*1.6)*.015;Q.nf=-.2;return true},
   pre(f,st){AC2_cushion(f,st,.06)},
-  over(st,dt){AC2_poofOver(st);if(st.t>1&&T-AC2.cap.eye<.1){let n=AC2_rate('zz',.85,dt);while(n--)AC2_txt(Math.random()<.5?'z':'Z',AC2.eye.x,AC2.eye.y-8,8+Math.random()*8,-22,2.4,12+Math.random()*7,'#f4f7fb')}}
+  over(st,dt){const f=st.f,t=st.t;AC2_poofOver(st);
+    if((f.o||0)===0){const{w}=fdim(f),W2=w/2,k=AC2_eo(AC2_seg(t,.3,.95)),top=AC2_mix(f.y-10,f.y-40,k),hx=f.x+AC2.bedX*(W2-40)-AC2.bedX*8,br=Math.sin(T*1.6);
+      if(k>0){ctx.save();const g=lg(0,top-10,0,f.y-6,'#8ab4ff','#4a78c9');ctx.fillStyle=g;ctx.strokeStyle=INK;ctx.lineWidth=2.2;ctx.lineJoin='round';
+        ctx.beginPath();ctx.moveTo(f.x-W2+6,f.y-6);ctx.lineTo(f.x-W2+6,top+6);ctx.quadraticCurveTo(f.x-W2+6,top,f.x-W2+14,top);
+        const hw=26,hh=(10+br*1.4)*k;ctx.lineTo(hx-hw,top);ctx.bezierCurveTo(hx-hw*.5,top-hh,hx+hw*.5,top-hh,hx+hw,top);
+        ctx.lineTo(f.x+W2-14,top);ctx.quadraticCurveTo(f.x+W2-6,top,f.x+W2-6,top+6);ctx.lineTo(f.x+W2-6,f.y-6);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.4;ctx.setLineDash([3,4]);for(let i=1;i<5;i++){const x=f.x-W2+6+i*(w-12)/5;ctx.beginPath();ctx.moveTo(x,top+10);ctx.lineTo(x,f.y-8);ctx.stroke()}ctx.setLineDash([]);
+        ctx.fillStyle='#f4f7fb';rr(f.x-W2+8,top+1,w-16,7,3.5);ctx.fill();ctx.strokeStyle='rgba(18,20,28,.45)';ctx.lineWidth=1;ctx.stroke();ctx.restore()}}
+    if(st.t>1&&T-AC2.cap.eye<.1){let n=AC2_rate('zz',.85,dt);while(n--)AC2_txt(Math.random()<.5?'z':'Z',AC2.eye.x,AC2.eye.y-8,(AC2.bedX||1)*-(8+Math.random()*8),-22,2.4,12+Math.random()*7,'#f4f7fb')}}
 };
 /* ---------- reading (shelf): reach up, pull a book, open it, turn pages ---------- */
 AC2_K.read={
@@ -7750,7 +7767,7 @@ AC2_K.ftree={
   tick(st){if(AC2_cue(st,'s',.2))AC2_sfx('sparkle')}
 };
 /* ---------- rugs: happy squishy toe bounces with fluff ---------- */
-function AC2_rugPose(Q,st){const t=st.t,on=t<1.6?1:0,b=Math.abs(Math.sin(t*Math.PI*2.2))*on;Q.dy=-6*b;Q.sy=on?(b<.2?-.08*(1-b/.2):.03*b):0;Q.eye=2;Q.nf=AC2_mix(AC2_REST,-1.3,b);Q.ff=AC2_mix(AC2_REST,-1.2,b);return true}
+function AC2_rugPose(Q,st){if(!st.vis)AC2_hop(Q,st,.3,10);const t=st.t,on=t<1.6&&t>.3?1:0,b=Math.abs(Math.sin(t*Math.PI*2.2))*on;Q.dy+=-6*b;Q.sy+=on?(b<.2?-.08*(1-b/.2):.03*b):0;Q.eye=2;Q.nf=AC2_mix(AC2_REST,-1.3,b);Q.ff=AC2_mix(AC2_REST,-1.2,b);return true}
 function AC2_rugOver(st){const n=Math.floor(st.t*2.2+.5);if(st.t<1.7&&AC2_cue(st,'l'+n,n/2.2))AC2_burst('puff',P.x,P.y-2,4,34,.7,4,['#f3e6c8','#ffffff'],-4,10)}
 AC2_K.rugr={pose:AC2_rugPose,over:AC2_rugOver};AC2_K.rugs={pose:AC2_rugPose,over:AC2_rugOver};
 /* ---------- painting: flipper to chin, the painting comes alive (waves, little boat, sun glint) ---------- */
@@ -7821,7 +7838,7 @@ AC2_K.grinder={
 /* ---------- coffee beans: lean in, eyes closed, aroma swirls into the beak, float on a cloud ---------- */
 AC2_K.beans={
   pose(Q,st){const t=st.t,l=AC2_bell(t,0,.35,1.6,1.9);Q.lean=.3*l;Q.dx=4*st.dir*l;Q.eye=t>.3&&t<1.8?1:2;Q.dy=-6*AC2_bell(t,1.8,2.0,2.2,2.5)+2*l;Q.nf=AC2_mix(AC2_REST,-1.6,AC2_bell(t,1.7,1.9,2.2,2.5));Q.ff=AC2_mix(AC2_REST,-1.5,AC2_bell(t,1.7,1.9,2.2,2.5));return true},
-  over(st){const f=st.f,t=st.t,k=AC2_bell(t,.1,.4,1.6,1.9);if(k>0&&T-AC2.cap.eye<.1){ctx.save();ctx.lineCap='round';for(let i=0;i<3;i++){const sx=f.x+(i-1)*14,sy=f.y-42,ex=AC2.eye.x+P.dir*16,ey=AC2.eye.y+6;ctx.strokeStyle=`rgba(140,90,50,${.5*k})`;ctx.lineWidth=2.2;ctx.setLineDash([6,5]);ctx.lineDashOffset=-T*30;
+  over(st){const f=st.f,t=st.t,k=AC2_bell(t,.1,.4,1.6,1.9);if(k>0&&T-AC2.cap.eye<.1){ctx.save();ctx.lineCap='round';for(let i=0;i<3;i++){const sx=f.x+(i-1)*14,sy=f.y-42,ex=AC2.eye.x+P.dir*16,ey=AC2.eye.y+6;ctx.strokeStyle=`rgba(255,236,200,${.85*k})`;ctx.lineWidth=2.6;ctx.setLineDash([6,5]);ctx.lineDashOffset=-T*30;
       ctx.beginPath();ctx.moveTo(sx,sy);ctx.bezierCurveTo(sx+Math.sin(T*3+i*2)*16,sy-30,ex+Math.sin(T*3+i)*12,ey-24,ex,ey);ctx.stroke()}ctx.setLineDash([]);ctx.restore()}
     if(AC2_cue(st,'h',1.9)&&T-AC2.cap.eye<.2)for(let i=0;i<2;i++)AC2_txt('♥',AC2.eye.x+(i?10:-6),AC2.eye.y-14,(i?12:-8),-30,1.3,13,'#ff6a8a')}
 };
@@ -7887,7 +7904,7 @@ function AC2_tick(dt){const Tg=AC2_T,A=AC2_A;AC2_reset(Tg);let st=null;
   AC2.w+=((Tg.on?1:0)-AC2.w)*(1-Math.exp(-dt*(Tg.on?16:9)));if(!Tg.on&&AC2.w<.01){AC2.w=0;A.on=0;AC2.noHeld=0;return}
   const w=AC2.w,src=Tg.on?Tg:AC2_L;A.on=1;A.lean=src.lean*w;A.sx=src.sx*w;A.sy=src.sy*w;A.dx=src.dx*w;A.dy=src.dy*w;
   A.nfAbs=AC2_REST+((src.nf==null?AC2_REST:src.nf)-AC2_REST)*w;A.nfD=A.nfAbs-AC2_REST;A.ff=src.ff==null?null:AC2_REST+(src.ff-AC2_REST)*w;A.ffAbs=A.ff==null?AC2_REST:A.ff;
-  A.eye=Tg.on?Tg.eye:0;A.prop=Tg.on?Tg.prop:null;A.fprop=Tg.on?Tg.fprop:null;A.body=Tg.on?Tg.body:null;A.clip=Tg.on?Tg.clip:null;A.dir=Tg.on?Tg.dir:0;AC2.noHeld=Tg.on?(Tg.noHeld||(Tg.prop&&Tg.prop!==AC2_PROP.snack&&held?1:0)):0}
+  A.eye=Tg.on?Tg.eye:0;A.prop=Tg.on?Tg.prop:null;A.fprop=Tg.on?Tg.fprop:null;A.body=Tg.on?Tg.body:null;A.clip=Tg.on?Tg.clip:null;A.dir=Tg.on?Tg.dir:0;A.bedH=Tg.on?Tg.bedH:null;A.bedClip=Tg.on?Tg.bedClip:0;AC2.noHeld=Tg.on?(Tg.noHeld||(Tg.prop&&Tg.prop!==AC2_PROP.snack&&held?1:0)):0}
 
 /* ================= penguin hooks ================= */
 const AC2_ell0=ell,AC2_hat0=drawHat;
@@ -7905,11 +7922,11 @@ const AC2_BACKS={adelie:'#1f2430',gentoo:'#2a303c',chinstrap:'#343a48',emperor:'
 const AC2_dp0=drawPenguin;
 drawPenguin=function(x,y,s,o){
   if(AC2.inP||!o||x!==P.x||y!==P.y||!AC2_A.on||!AC2_on())return AC2_dp0.apply(this,arguments);
-  const A=AC2_A;let oo=o;if(A.dir&&A.dir!==o.dir)oo=Object.assign({},o,{dir:A.dir});const d=oo.dir<0?-1:1;
+  const A=AC2_A;let oo=o;if(A.bedH!=null)oo=Object.assign({},o,{dir:A.dir||o.dir,sit:{h:A.bedH}});else if(A.dir&&A.dir!==o.dir)oo=Object.assign({},o,{dir:A.dir});const d=oo.dir<0?-1:1;
   AC2.back=/^#[0-9a-f]{6}$/i.test(o.tint||'')?o.tint:(AC2_BACKS[o.sp]||'#1f2430');
   AC2.inP=1;ctx.save();
-  try{if(A.clip!=null){ctx.beginPath();ctx.rect(-60,-60,W+120,A.clip+60);ctx.clip()}
-    const X=x+A.dx,Y=y+A.dy;if(A.lean||A.sx||A.sy){ctx.translate(X,Y);if(!(o.sit&&o.sit.lie))ctx.rotate(A.lean*d);ctx.scale(1+A.sx,1+A.sy);ctx.translate(-X,-Y)}
+  try{const cl=A.bedH!=null?A.bedClip:A.clip;if(cl!=null){ctx.beginPath();ctx.rect(-60,-60,W+120,cl+60);ctx.clip()}
+    const X=x+A.dx,Y=y+A.dy;if(A.lean||A.sx||A.sy){ctx.translate(X,Y);if(!(oo.sit&&oo.sit.lie))ctx.rotate(A.lean*d);ctx.scale(1+A.sx,1+A.sy);ctx.translate(-X,-Y)}
     ell=AC2_hEll;drawHat=AC2_hHat;AC2_dp0.call(this,X,Y,s,oo)}
   finally{ell=AC2_ell0;drawHat=AC2_hat0;ctx.restore();AC2.inP=0}};
 /* keep the held mug/plate hidden while a reach/catch animation is still bringing it into the flipper */
@@ -7936,7 +7953,7 @@ drawFurn=function(f){
 const AC2_da0=drawAct;
 drawAct=function(){if(!AC2_on())return AC2_da0.apply(this,arguments);
   const a=P.act;if(!(a&&(a.type==='cook'||a.type==='read'||a.type==='work')))AC2_da0.apply(this,arguments);
-  const dt=AC2_cl(T-AC2.lastT,0,.05);AC2.lastT=T;const st=AC2.st;
+  const dt=AC2_cl(T-AC2.lastT,0,.05);AC2.lastT=T;const st=AC2.st;try{AC2_toiletFront()}catch(e){AC2_err(e)}
   if(st){const K=AC2_K[st.k];if(K&&K.over){ctx.save();try{K.over(st,dt)}catch(e){AC2_err(e)}ctx.restore()}}
   ctx.save();try{AC2_parts(dt)}catch(e){AC2_err(e)}ctx.restore()};
 
@@ -7951,7 +7968,11 @@ update=function(dt){const pend=P.pending;AC2_up0.apply(this,arguments);
     AC2_tick(dt)}catch(e){AC2_err(e)}};
 /* toilet: actually sit ON it (the base sat you in mid-air beside it) */
 const AC2_uf0=useFurn;
-useFurn=function(f){const r=AC2_uf0.apply(this,arguments);try{if(f&&f.k==='toilet'&&room==='home'&&P.sit&&!(typeof V3!=='undefined'&&V3.open)){const o=f.o||0;P.x=P.tx=f.x+(o===1?6:o===3?-6:0);P.y=P.ty=f.y+1;if(o===1)P.dir=1;if(o===3)P.dir=-1}}catch(e){AC2_err(e)}return r};
+useFurn=function(f){const r=AC2_uf0.apply(this,arguments);try{if(f&&f.k==='toilet'&&room==='home'&&P.sit&&!(typeof V3!=='undefined'&&V3.open)){const o=f.o||0;P.x=P.tx=f.x+(o===1?6:o===3?-6:0);P.y=P.ty=f.y+1;if(o===1)P.dir=1;if(o===3)P.dir=-1}
+  /* café set: sit on the nearer stool instead of hovering beside the table */
+  if(f&&f.k==='cafeset'&&room==='home'&&P.sit&&!(typeof V3!=='undefined'&&V3.open)){const sd=P.x>f.x?1:-1;P.x=P.tx=f.x+sd*44;P.y=P.ty=f.y+1;P.sit={h:24};P.dir=-sd}
+  /* rugs: hop onto the rug itself for the toe-squish */
+  if(f&&(f.k==='rugr'||f.k==='rugs')&&room==='home'&&!(typeof V3!=='undefined'&&V3.open)){const w=fdim(f).w;P.x=P.tx=clamp(f.x+(P.x>f.x?1:-1)*w*.18,40,920);P.y=P.ty=clamp(f.y-14,375,585);P.dir=P.x>f.x?-1:1}}catch(e){AC2_err(e)}return r};
 
 /* ================= v59: AC3 — every action animated in the 3D cabin (V3) =================
    Reads the shared ACT state (actNow/actT) and animates V3.peng + the furniture it is using:

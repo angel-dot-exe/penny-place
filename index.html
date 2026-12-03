@@ -1041,7 +1041,7 @@ function update(dt){
   if(d>3&&!trans){const sp=(P.skate?340:230)*dt;P.x+=dx/d*Math.min(sp,d);P.y+=dy/d*Math.min(sp,d);if(Math.abs(dx)>2)P.dir=dx>0?1:-1;P.moving=true;P.stepT=(P.stepT||0)-dt;if(P.stepT<=0){P.stepT=P.skate?.45:.26;sfx.step()}}
   else{P.moving=false;if(P.pending&&!trans){const f=P.pending;P.pending=null;f()}}
   if(P.bt>0)P.bt-=dt;
-  if(brew){brew.t+=dt;if(brew.t>=3.4){held={k:brew.k,t:0};brew=null;coinSfx();sfx.pour();P.bubble=`thanks, mabel!`;P.bt=2.5}}
+  if(brew){brew.t+=dt;if(brew.t>=3.4){held={k:brew.k,t:0};brew=null;coinSfx();sfx.pour();P.bubble=`thanks, gunther!`;P.bt=2.5}}
   if(held&&!(P.sit&&P.sit.lie)&&!P.act){held.t+=dt;{const ph=held.t%6;if(ph>4.6&&!held.sp){held.sp=1;held.food?sfx.nom():sfx.sip()}else if(ph<4.6)held.sp=0}if(held.t>=30){held=null;P.bubble='ahh, all gone';P.bt=2.5}}
   for(const b of bots){if(b.bt>0)b.bt-=dt;const[x0,x1,y0,y1]=ROOMS[b.room].walk;const bx=b.tx-b.x,by=b.ty-b.y,bd=Math.hypot(bx,by);
     if(bd>2){const sp=80*dt;b.x+=bx/bd*Math.min(sp,bd);b.y+=by/bd*Math.min(sp,bd);b.dir=bx>0?1:-1;b.moving=true}
@@ -10413,6 +10413,14 @@ const _landBallWS=landBall;landBall=function(b){const r=_landBallWS.apply(this,a
     const s=new THREE.Mesh(new THREE.CircleGeometry(.55,18),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false}));s.rotation.x=-Math.PI/2;s.position.set(x,.04,z);W3.scene.add(s);WS.fx.push({m:s,t:0});
     for(let j=0;j<6;j++){const p=new THREE.Mesh(WS.geo,WS.mat);p.scale.setScalar(.35);p.position.set(x,.25,z);W3.scene.add(p);WS.fx.push({m:p,t:0,v:new THREE.Vector3((Math.random()-.5)*4,2+Math.random()*2,(Math.random()-.5)*4)})}
     if(!WS.run){WS.run=true;requestAnimationFrame(wsTick)}}catch(e){}return r};
+
+/* ================= v70: easy ordering at the Cocoa Shack — Gunther gets a sign, and the whole counter takes orders ================= */
+(()=>{const talk=ROOMS.cafe.things.find(t=>/^Talk to Gunther/.test(t.label));if(!talk)return;
+  ROOMS.cafe.things.push({label:'Order at the counter ☕',box:[300,262,370,88],at:[480,392],act:()=>talk.act()});
+  const _d=ROOMS.cafe.draw;ROOMS.cafe.draw=function(){const r=_d.apply(this,arguments);try{let mx=480;if(typeof brew!=='undefined'&&brew){const t=brew.t;mx=t<.6?480-80*t/.6:t<2.8?400:400+80*Math.min(1,(t-2.8)/.6)}
+      const b=Math.sin(T*2.4)*2,x=mx,y=176+b;ctx.save();ctx.font='800 13px Nunito, system-ui';const s='☕ Gunther · Order here',w=ctx.measureText(s).width+20;
+      ctx.fillStyle='rgba(18,26,48,.86)';rr(x-w/2,y-12,w,24,12);ctx.fill();ctx.beginPath();ctx.moveTo(x-6,y+12);ctx.lineTo(x+6,y+12);ctx.lineTo(x,y+19);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#ffe3a3';ctx.textAlign='center';ctx.fillText(s,x,y+5);ctx.textAlign='left';ctx.restore()}catch(e){}return r}})();
 
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}

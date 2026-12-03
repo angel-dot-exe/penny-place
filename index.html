@@ -9549,7 +9549,7 @@ const _open3DHX=open3D;open3D=function(){HX.armed=false;return _open3DHX.apply(t
     if(room==='home'){toast('You\'re already home ♥');return}if(typeof blip==='function')blip();sfx.door&&sfx.door();go('home',[480,540])}})();
 
 /* ================= v66: a date always ends — however it was left (movie closed early, room change mid-date, etc.), your date says bye and heads home ================= */
-setInterval(()=>{try{if(!inGame||!COMP||DATE)return;if(S.partner&&COMP.name===S.partner.name)return;
+setInterval(()=>{try{if(!inGame||!COMP||DATE||trans)return;if(S.partner&&COMP.name===S.partner.name)return;
   if(typeof DATE_LINGER!=='undefined'&&DATE_LINGER)return;if(document.getElementById('mvCv'))return;  /* movie still playing */
   DATE_LINGER={t:12,room,name:COMP.name}}catch(e){}},1000);
 /* a date that was walked out of mid-way ends too */
@@ -10458,6 +10458,19 @@ const _charsW3DF=charsW3;charsW3=function(){_charsW3DF.apply(this,arguments);try
 const DF3_SP={picnic:[495,500,150,60],dance:[480,470,120,50],stars:[630,470,110,50],cocoa:[221,470,90,40]};
 setInterval(()=>{try{if(typeof DATE==='undefined'||!DATE)return;const z=DF3_SP[DATE.kind];if(!z)return;const[cx,cy,rx,ry]=z;
   for(const b of bots){if(b.room!==room||(COMP&&COMP.name===b.name))continue;for(const k of['x','tx']){const yk=k==='x'?'y':'ty';const dx=(b[k]-cx)/rx,dy=(b[yk]-cy)/ry;if(dx*dx+dy*dy<1){const s=b[k]<cx?-1:1;b[k]=cx+s*rx*1.05;if(k==='x'){b.tx=b.x;b.ty=b.y}}}}}catch(e){}},250);
+
+/* ================= v72: a date you're travelling to always starts (no more arriving alone) ================= */
+/* While you walk to a date spot, the "date is over, say bye" timer could fire mid-trip and send your date home. Remember who's coming and make sure they're there. */
+let DGO=null;
+const _goDG=go;go=function(to,spawn,after){if(after&&COMP&&!DATE)DGO={c:COMP,t:performance.now()};return _goDG.apply(this,arguments)};
+const _startDateDG=startDate;startDate=function(kind,story){try{const fresh=DGO&&performance.now()-DGO.t<20000;
+    if(fresh&&(!COMP||COMP.name!==DGO.c.name))COMP=DGO.c;
+    if(typeof DATE_LINGER!=='undefined'&&DATE_LINGER&&COMP&&DATE_LINGER.name===COMP.name)DATE_LINGER=null}catch(e){}
+  DGO=null;const r=_startDateDG.apply(this,arguments);
+  /* the "walked out of the date" check must judge from the date's own room */
+  try{if(DATE)DATE.room0=room}catch(e){}return r};
+/* no goodbye timer while a trip to a date is in progress */
+setInterval(()=>{try{if(DGO&&(trans||performance.now()-DGO.t<20000)&&typeof DATE_LINGER!=='undefined'&&DATE_LINGER&&COMP&&DATE_LINGER.name===COMP.name)DATE_LINGER=null}catch(e){}},100);
 
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}

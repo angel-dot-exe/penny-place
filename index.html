@@ -8904,6 +8904,63 @@ const _GX_ppTune=ppTune;ppTune=function(st,scene){_GX_ppTune.apply(this,argument
 if(typeof MG3_init==='function'){const _GX_MG3init=MG3_init;MG3_init=function(){const r=_GX_MG3init.apply(this,arguments);try{if(MG3.hemi&&MG3.sun){const s=MG3.hemi.intensity+MG3.sun.intensity,k=Math.min(1,1.12/s);
       MG3.hemi.intensity*=k*.92;MG3.sun.intensity*=k*1.06;MG3.hemi.color.set(0xd6e4ff);MG3.hemi.groundColor.set(0xb4aec6)}}catch(e){}return r}}
 
+/* ================= QA: end-to-end bug fixes (QA_) ================= */
+/* 1) Layering: v62 lifted the bottom bar to z-index 6, above the modal (5), so every tall modal
+      (Games, Partner, Welcome on phones…) had its bottom hidden under the bar, and the bar stayed
+      clickable during full-screen 3D minigames. Modals/dialog/phone/minigames now sit above it;
+      the 3D cabin / island views (z 2) still sit under the bar as v62 intended.
+   2) Small-screen polish: compact toolbar buttons (2 rows instead of 3 on a phone) and the
+      getting-started checklist starts minimised on narrow screens so it doesn't cover the world.
+   3) Minigame meter label readable on snow. */
+(()=>{const st=document.createElement('style');st.id='QA_css';st.textContent=`
+body #modal{z-index:20}
+body #dialog{z-index:7}
+body #phone{z-index:7}
+body #mg3{z-index:7}
+body .mg3mlab{background:rgba(26,32,52,.62);padding:.12em .7em;border-radius:999px}
+@media (max-width:520px){#bar .tools{gap:5px!important}#bar .tools .ib{width:38px;height:38px;border-width:2px}#bar .tools .ib svg{width:20px;height:20px}#bar{padding:6px 8px!important;gap:6px!important}}
+`;document.head.appendChild(st)})();
+(()=>{try{if(window.innerWidth<700&&localStorage.getItem('kc_tutOpen')===null){tutOpen=false;if(typeof renderTut==='function'&&inGame)renderTut()}}catch(e){}})();
+
+/* 4) go() without a spawn point threw inside the frame loop every frame (room switched but the
+      transition never finished: player frozen, inputs dead). Default to the room's spawn. */
+const QA_go=go;go=function(to,spawn,after){if(!Array.isArray(spawn)||spawn.length<2)spawn=(typeof SPAWN!=='undefined'&&SPAWN[to])||[480,500];return QA_go.call(this,to,spawn,after)};
+
+/* 5) Leaving a 3D minigame force-loses its WebGL context on purpose; the 'context lost' handler
+      then (a) toasted "3D took a little break" after every normal exit and (b) if you started
+      another game within a moment, it closed the NEW game. Only react for the live game canvas. */
+const QA_mgLost=MG3_lost;MG3_lost=function(e){if(!MG3.open||!e||e.target!==MG3.cv){if(e&&e.preventDefault)e.preventDefault();return}return QA_mgLost.apply(this,arguments)};
+
+/* 5b) While a 3D minigame is open the toolbar stayed live: the map could teleport you mid-game,
+       the 3D-island toggle started a second WebGL renderer under the game, dance/emotes fired
+       behind it… Dim and lock the toolbar (sound + music toggles stay usable) until the game closes. */
+(()=>{const st=document.createElement('style');st.textContent='body.QA_mg #bar{pointer-events:none;opacity:.5;filter:saturate(.6);transition:opacity .2s}body.QA_mg #bar #bSnd,body.QA_mg #bar #bMus{pointer-events:auto}body.QA_mg #emotes{display:none}';document.head.appendChild(st)})();
+function QA_mgSync(){try{document.body.classList.toggle('QA_mg',!!(typeof MG3!=='undefined'&&MG3.open))}catch(e){}}
+const QA_mgLaunch=MG3_launch;MG3_launch=function(){const r=QA_mgLaunch.apply(this,arguments);QA_mgSync();return r};
+const QA_mgExit=MG3_exit;MG3_exit=function(){const r=QA_mgExit.apply(this,arguments);QA_mgSync();return r};
+
+/* 6) Closing the Starlight Cinema movie or Snow Sorter with Esc/✕ only hid the modal: the movie's
+      music ticker + render loop and the sorter's countdown kept running invisibly (music kept
+      playing; sorter later paid out and played the "done" jingle). Their loops stop as soon as their
+      canvas/label leaves the page, so clear those bodies on close. */
+const QA_closeModal=closeModal;closeModal=function(){const r=QA_closeModal.apply(this,arguments);
+  try{if($('modal').hidden&&($('mvCv')||$('sStat')))$('mBody').innerHTML=''}catch(e){}return r};
+/* the ✕ button was bound to the ORIGINAL closeModal by reference, so wrappers never ran for it */
+try{$('mClose').onclick=()=>closeModal()}catch(e){}
+
+/* 7) Escape closes the emote menu (it only closed on an outside tap), and it closes when you change rooms. */
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const em=$('emotes');if(em&&!em.hidden){em.hidden=true}}});
+const QA_onEnter=onEnter;onEnter=function(){try{const em=$('emotes');if(em)em.hidden=true}catch(e){}return QA_onEnter.apply(this,arguments)};
+
+/* 8) Escape had no effect in Decorate mode (2D or 3D cabin). Now Esc first drops the selected
+      piece, a second Esc leaves Decorate mode. Only when nothing else (modal, dialog, phone,
+      emote menu, minigame, pizza counter, chat box) would claim the key. */
+window.addEventListener('keydown',e=>{if(e.key!=='Escape')return;try{
+  if(!$('modal').hidden||!$('dialog').hidden||!$('phone').hidden||!$('emotes').hidden)return;
+  if(document.activeElement===$('chat'))return;if(typeof MG3!=='undefined'&&MG3.open)return;if(typeof PZ!=='undefined'&&PZ)return;
+  if(typeof V3!=='undefined'&&V3.open){if(!V3.decor)return;if(V3.sel)V3.sel=null;else V3.decor=false;sfx.click();updV3UI();place3D();return}
+  if(room==='home'&&decor){if(sel){sel=null;showDeco()}else setDecor(false);sfx.click()}}catch(err){}},true);
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

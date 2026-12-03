@@ -9897,6 +9897,17 @@ function CF_build3(g,M){const cg=new THREE.Group();cg.name='cfCafe';g.add(cg);
   /* seated on couch/armchair/stool: face the way the seat faces */
   const cw=charW3;charW3=function(key,o,x,y,opt){const s=CF.seat;if(key==='me'&&room==='cafe'&&s&&P.sit&&Math.abs(P.x-s.x)<2&&Math.abs(P.y-s.y)<2)opt=Object.assign({},opt||{},{face:s.face});return cw.call(this,key,o,x,y,opt)}})();
 
+/* ================= v67: crisper, more vibrant 3D — no milky lift, stronger contrast/saturation, fog pushed back ================= */
+const CR={on:true,fogs:new WeakSet()};
+const _ppTuneCR=ppTune;ppTune=function(st,scene){_ppTuneCR.apply(this,arguments);try{const g=st.grade;const n=daylight().n,cabin=typeof V3!=='undefined'&&scene===V3.scene,out=!cabin&&typeof GX_isOut==='function'&&GX_isOut();
+    if(out){st.bloom.threshold=Math.max(st.bloom.threshold,n>.4?.8:1.0);st.bloom.strength=Math.min(st.bloom.strength,n>.4?.32:.12)}
+    if(!g)return;const u=g.uniforms;u.uLift.value.set(0,0,.006*n);
+    if(cabin){u.uSat.value=1.14;u.uCon.value=1.1;u.uVig.value=.2+n*.06}
+    else if(out){u.uSat.value=1.24-n*.08;u.uCon.value=1.14;u.uGain.value.set(1.02,1.0,1.0);u.uVig.value=.14+n*.1}
+    else{u.uSat.value=1.16;u.uCon.value=1.1;u.uVig.value=.2}}catch(e){}};
+/* outdoor fog started very close and in a pale lavender, so the sea and hills looked cloudy: push it back */
+const _buildW3CR=buildW3;buildW3=function(){const r=_buildW3CR.apply(this,arguments);try{const f=W3.scene&&W3.scene.fog;if(f&&f.isFog&&!CR.fogs.has(f)){f.near=Math.max(f.near*1.7,70);f.far=Math.max(f.far*1.6,200);CR.fogs.add(f)}}catch(e){}return r};
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

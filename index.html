@@ -10370,6 +10370,36 @@ if(typeof ST2_B3!=='undefined')ST2_B3.sdFort=g=>{for(let r=0;r<2;r++)for(let i=0
   g.scale.setScalar(1.3);g.userData.tick=(o,t)=>{f.rotation.y=Math.sin(t*3)*.25}};
 if(typeof st2Thing==='function')st2Thing('yard',{label:'Snowball Showdown fort',box:[692,404,170,106],at:[690,540],act:()=>MG3_launch('duel'),draw:SD_fort2D},'sdFort',0);
 
+/* ================= v68: snowballs in the 3D cabin — aiming target, arcing throw, splat ================= */
+const CS={ptr:null,down:null,balls:[],splats:[],geo:null,mat:null,smat:null};
+function csActive(){return aimSnow&&inGame&&typeof V3!=='undefined'&&V3.open&&!V3.decor&&!busy()}
+function csFloor(cx,cy){const r=$('v3dCanvas').getBoundingClientRect();const v=new THREE.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1);const rc=new THREE.Raycaster();rc.setFromCamera(v,V3.cam);
+  const p=new THREE.Vector3();if(!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),p))return null;p.x=clamp(p.x,-11.6,11.6);p.z=clamp(p.z,-5.8,5.8);return p}
+function csProj(v){const p=v.clone().project(V3.cam);return[(p.x+1)/2*960,(1-p.y)/2*600,p.z]}
+const _ovCabCS=overlayCabin;overlayCabin=function(){const r=_ovCabCS.apply(this,arguments);try{if(!csActive()||!CS.ptr)return r;const q=csFloor(CS.ptr.x,CS.ptr.y);if(!q)return r;
+    const o=$('v3o'),g=o.getContext('2d');g.save();g.setTransform(o.width/960,0,0,o.height/600,0,0);const[x,y]=csProj(q);const pp=V3.peng.position;const[fx,fy]=csProj(new THREE.Vector3(pp.x,pp.y+2.1,pp.z));
+    sntDraw(g,x,y,fx,fy);g.restore()}catch(e){}return r};
+function csThrow(q){if(!CS.geo){CS.geo=new THREE.SphereGeometry(.2,14,10);CS.mat=MAT('#ffffff');CS.smat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false})}
+  const pp=V3.peng.position,from=new THREE.Vector3(pp.x,pp.y+2.1,pp.z);const d=from.distanceTo(q);const m=new THREE.Mesh(CS.geo,CS.mat);m.castShadow=true;m.position.copy(from);V3.scene.add(m);
+  CS.balls.push({m,from,to:q.clone(),t:0,dur:.3+d/18,h:1+d*.12});V3.dir=Math.atan2(q.x-pp.x,q.z-pp.z);
+  try{throwSnow(PX(q.x),PY(q.z))}catch(e){}aimSnow=false;$('bSnow').setAttribute('aria-pressed',false)}
+let CS_last=performance.now();
+const _anim3CS=anim3;anim3=function(now){const r=_anim3CS.apply(this,arguments);try{const dt=Math.min(.05,(now-CS_last)/1000);CS_last=now;
+    for(let i=CS.balls.length-1;i>=0;i--){const b=CS.balls[i];b.t+=dt;const k=Math.min(1,b.t/b.dur);b.m.position.lerpVectors(b.from,b.to,k);b.m.position.y+=Math.sin(k*Math.PI)*b.h;
+      if(k>=1){V3.scene.remove(b.m);CS.balls.splice(i,1);const s=new THREE.Mesh(new THREE.CircleGeometry(.5,18),CS.smat.clone());s.rotation.x=-Math.PI/2;s.position.set(b.to.x,.03,b.to.z);V3.scene.add(s);CS.splats.push({s,t:0});
+        for(let j=0;j<6;j++){const p=new THREE.Mesh(CS.geo,CS.mat);p.scale.setScalar(.35);p.position.set(b.to.x,.2,b.to.z);V3.scene.add(p);CS.splats.push({s:p,t:0,v:new THREE.Vector3((Math.random()-.5)*4,2+Math.random()*2,(Math.random()-.5)*4),puff:1})}
+        try{sfx.poof&&sfx.poof()}catch(e){}}}
+    for(let i=CS.splats.length-1;i>=0;i--){const o=CS.splats[i];o.t+=dt;
+      if(o.puff){o.v.y-=12*dt;o.s.position.addScaledVector(o.v,dt);if(o.s.position.y<.05||o.t>.8){V3.scene.remove(o.s);CS.splats.splice(i,1)}}
+      else{o.s.scale.setScalar(1+Math.min(.4,o.t*2));o.s.material.opacity=Math.max(0,.9-(o.t-2)*.6);if(o.t>3.5){V3.scene.remove(o.s);o.s.geometry.dispose();o.s.material.dispose();CS.splats.splice(i,1)}}}}catch(e){}return r};
+/* pointer: track for the target, tap (not drag) to throw */
+document.addEventListener('pointermove',e=>{if(e.target&&e.target.id==='v3dCanvas')CS.ptr={x:e.clientX,y:e.clientY}},true);
+document.addEventListener('pointerdown',e=>{if(e.target&&e.target.id==='v3dCanvas'&&csActive())CS.down={x:e.clientX,y:e.clientY}},true);
+document.addEventListener('pointerup',e=>{if(!(e.target&&e.target.id==='v3dCanvas')||!csActive()||!CS.down)return;const moved=Math.hypot(e.clientX-CS.down.x,e.clientY-CS.down.y);CS.down=null;if(moved>6)return;
+  const q=csFloor(e.clientX,e.clientY);if(!q)return;e.stopImmediatePropagation();e.preventDefault();csThrow(q)},true);
+setInterval(()=>{try{if(typeof V3!=='undefined'&&V3.open)document.body.classList.toggle('sntAim',csActive())}catch(e){}},150);
+(()=>{const st=document.createElement('style');st.textContent='body.sntAim #v3dCanvas{cursor:crosshair!important}';document.head.appendChild(st)})();
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

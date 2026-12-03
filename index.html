@@ -9548,6 +9548,17 @@ const _open3DHX=open3D;open3D=function(){HX.armed=false;return _open3DHX.apply(t
   b.onclick=()=>{if(!inGame)return;if(typeof MG3!=='undefined'&&MG3.open)return;if(busy()){toast('Finish what you\'re doing first');return}
     if(room==='home'){toast('You\'re already home ♥');return}if(typeof blip==='function')blip();sfx.door&&sfx.door();go('home',[480,540])}})();
 
+/* ================= v66: a date always ends — however it was left (movie closed early, room change mid-date, etc.), your date says bye and heads home ================= */
+setInterval(()=>{try{if(!inGame||!COMP||DATE)return;if(S.partner&&COMP.name===S.partner.name)return;
+  if(typeof DATE_LINGER!=='undefined'&&DATE_LINGER)return;if(document.getElementById('mvCv'))return;  /* movie still playing */
+  DATE_LINGER={t:12,room,name:COMP.name}}catch(e){}},1000);
+/* a date that was walked out of mid-way ends too */
+setInterval(()=>{try{if(DATE&&DATE.room0&&DATE.room0!==room){endDate(false)}else if(DATE&&!DATE.room0)DATE.room0=room}catch(e){}},500);
+/* ♥ menu / tapping them: "Say goodbye" for any date (not your partner) */
+const _openCompMenuDE=openCompMenu;openCompMenu=function(){_openCompMenuDE.apply(this,arguments);try{if(COMP&&!$('cmBye')&&!(S.partner&&COMP.name===S.partner.name)){const row=$('cmFree').parentNode,b=document.createElement('button');b.className='btn';b.id='cmBye';b.textContent='Say goodbye';
+    b.onclick=()=>{closeModal();if(typeof DATE_LINGER==='undefined'||!DATE_LINGER)DATE_LINGER={t:0,room,name:COMP.name};lingerEnd(true)};row.appendChild(b)}}catch(e){}};
+try{const bl=$('bLove'),old=bl.onclick;bl.onclick=e=>{if(COMP&&!DATE&&!(S.partner&&COMP.name===S.partner.name)){sfx.pop&&sfx.pop();openCompMenu();return}return old.call(bl,e)}}catch(e){}
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

@@ -1546,7 +1546,7 @@ function cartoonPass(){
 }
 let aimSnow=false,sbCount=0;const balls=[],splats=[];
 function spawnBall(x0,y0,x1,y1,from){const d=Math.hypot(x1-x0,y1-y0);balls.push({x0,y0,x1,y1,t:0,dur:.32+d/700,from})}
-function throwSnow(tx,ty){if(mode!=='walk'||room==='hq')return;P.tx=P.x;P.ty=P.y;P.sit=null;P.dance=0;P.dir=tx>P.x?1:-1;const s0=sc(P.y);spawnBall(P.x+P.dir*16*s0,P.y-56*s0,tx,ty,'me');sfx.whoosh();
+function throwSnow(tx,ty){if(mode!=='walk')return;P.tx=P.x;P.ty=P.y;P.sit=null;P.dance=0;P.dir=tx>P.x?1:-1;const s0=sc(P.y);spawnBall(P.x+P.dir*16*s0,P.y-56*s0,tx,ty,'me');sfx.whoosh();
   if(ROOMCAP){sbCount++;ROOMCAP.presence({sb:{x:Math.round(tx),y:Math.round(ty),i:sbCount}}).catch(()=>{})}}
 const OUCH=['hey!','brr! cold!','oh, it\'s ON','haha nice shot','my scarf!','snowball fight!!'];
 function hitTest(x,y,px,py){const s0=sc(py);return Math.abs(x-px)<24*s0&&y>py-92*s0&&y<py+8}
@@ -6912,7 +6912,7 @@ function sntDraw(g,x,y,fromX,fromY){const t=performance.now()/1000,p=1+.08*Math.
   g.strokeStyle='#e5484d';g.beginPath();g.arc(x,y,10*p,0,Math.PI*2);g.stroke();g.fillStyle='#e5484d';g.beginPath();g.arc(x,y,3,0,Math.PI*2);g.fill();
   g.strokeStyle='#fff';g.lineWidth=2.5;for(const[a,b]of[[0,1],[0,-1],[1,0],[-1,0]]){g.beginPath();g.moveTo(x+a*22*p,y+b*22*p);g.lineTo(x+a*29*p,y+b*29*p);g.stroke()}
   g.restore()}
-function sntActive(){return aimSnow&&inGame&&mode==='walk'&&!busy()&&room!=='hq'}
+function sntActive(){return aimSnow&&inGame&&mode==='walk'&&!busy()}
 /* track the pointer in 2D */
 cv.addEventListener('pointermove',e=>{const[mx,my]=toLocal(e);SNT.x=mx;SNT.y=my;SNT.on=true});
 cv.addEventListener('pointerleave',()=>{SNT.on=false});
@@ -7367,7 +7367,7 @@ function AI_tick(dt){AI_upd2(dt);
 const AI_upd0=update;update=function(dt){AI_upd0.apply(this,arguments);try{AI_tick(dt)}catch(e){if(!AI.err){AI.err=1;console.warn('anim_island',e)}}};
 /* snowballs: scoop + wind-up first, the ball leaves the flipper ~0.3 s later */
 const AI_thr0=throwSnow;
-throwSnow=function(tx,ty){if(mode!=='walk'||room==='hq'||!inGame)return AI_thr0.apply(this,arguments);
+throwSnow=function(tx,ty){if(mode!=='walk'||!inGame)return AI_thr0.apply(this,arguments);
   if(AI.thr){const q=AI.thr;AI.thr=null;AI_thr0(q.tx,q.ty)}
   P.tx=P.x;P.ty=P.y;P.sit=null;P.dance=0;P.dir=tx>P.x?1:-1;AI.thr={tx,ty,t0:T,room};AI_gest(AI.me,'throw')};
 /* bigger, chunkier snow impact */
@@ -10399,6 +10399,20 @@ document.addEventListener('pointerup',e=>{if(!(e.target&&e.target.id==='v3dCanva
   const q=csFloor(e.clientX,e.clientY);if(!q)return;e.stopImmediatePropagation();e.preventDefault();csThrow(q)},true);
 setInterval(()=>{try{if(typeof V3!=='undefined'&&V3.open)document.body.classList.toggle('sntAim',csActive())}catch(e){}},150);
 (()=>{const st=document.createElement('style');st.textContent='body.sntAim #v3dCanvas{cursor:crosshair!important}';document.head.appendChild(st)})();
+
+/* ================= v69: 3D snowballs everywhere — splat + snow puff where they land on the 3D island (all rooms, HQ included) ================= */
+const WS={fx:[],geo:null,mat:null,run:false};
+function wsOn(){return S.view3d&&inGame&&room!=='home'&&!(typeof V3!=='undefined'&&V3.open)&&typeof W3!=='undefined'&&W3.scene&&W3.M}
+function wsTick(){const now=performance.now(),dt=Math.min(.05,(now-(WS.t||now))/1000);WS.t=now;
+  for(let i=WS.fx.length-1;i>=0;i--){const o=WS.fx[i];o.t+=dt;
+    if(o.v){o.v.y-=12*dt;o.m.position.addScaledVector(o.v,dt);if(o.m.position.y<.05||o.t>.8){o.m.parent&&o.m.parent.remove(o.m);WS.fx.splice(i,1)}}
+    else{o.m.scale.setScalar(1+Math.min(.4,o.t*2));o.m.material.opacity=Math.max(0,.9-(o.t-1.6)*.7);if(o.t>3){o.m.parent&&o.m.parent.remove(o.m);o.m.geometry.dispose();o.m.material.dispose();WS.fx.splice(i,1)}}}
+  if(WS.fx.length)requestAnimationFrame(wsTick);else{WS.run=false;WS.t=0}}
+const _landBallWS=landBall;landBall=function(b){const r=_landBallWS.apply(this,arguments);try{if(!wsOn())return r;const M=W3.M,x=M.X(b.x1),z=M.Z(b.y1+30);
+    if(!WS.geo){WS.geo=new THREE.SphereGeometry(.2,12,8);WS.mat=MAT('#ffffff')}
+    const s=new THREE.Mesh(new THREE.CircleGeometry(.55,18),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false}));s.rotation.x=-Math.PI/2;s.position.set(x,.04,z);W3.scene.add(s);WS.fx.push({m:s,t:0});
+    for(let j=0;j<6;j++){const p=new THREE.Mesh(WS.geo,WS.mat);p.scale.setScalar(.35);p.position.set(x,.25,z);W3.scene.add(p);WS.fx.push({m:p,t:0,v:new THREE.Vector3((Math.random()-.5)*4,2+Math.random()*2,(Math.random()-.5)*4)})}
+    if(!WS.run){WS.run=true;requestAnimationFrame(wsTick)}}catch(e){}return r};
 
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}

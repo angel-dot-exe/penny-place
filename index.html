@@ -9908,6 +9908,468 @@ const _ppTuneCR=ppTune;ppTune=function(st,scene){_ppTuneCR.apply(this,arguments)
 /* outdoor fog started very close and in a pale lavender, so the sea and hills looked cloudy: push it back */
 const _buildW3CR=buildW3;buildW3=function(){const r=_buildW3CR.apply(this,arguments);try{const f=W3.scene&&W3.scene.fog;if(f&&f.isFog&&!CR.fogs.has(f)){f.near=Math.max(f.near*1.7,70);f.far=Math.max(f.far*1.6,200);CR.fogs.add(f)}}catch(e){}return r};
 
+/* ================= SD_: Snowball Showdown — 3D snowball duel (vs Kit / Nova / Sol bots, or a real online penguin) =================
+   Built on the MG3 framework (overlay, renderer, cards, input, particles, penguin rig). Adds MG3_GAMES.duel + a Games-menu row,
+   a snow fort in Mabel's Backyard (2D + 3D) that opens it, and a "Snowball duel" request in the real-player talk menu.
+   Online: challenge/accept rides the v52 social `ix` events (sdq/sda/sdc); the live match syncs through a presence field `sd`
+   ({id,to,h,sq,x,d,c,ev[...]} ~10 Hz; host also sends ph/r/hp/rw/tl/w). The challenger (host) resolves every hit and runs rounds.
+   Overrides (wrap + call through): MG3_title (duel only), MG3_pause (online duel only), talkPlayer, say (only while talkPlayer
+   builds its menu), socHandle (sdq/sda/sdc only). */
+const SD_PZ=6.2,SD_WZ=4.65,SD_XM=4.2,SD_HZ=.35,SD_GR=16,SD_RT=45,SD_HP=3,SD_WMAX=4,SD_AM=3,SD_FZ=SD_PZ-.45;
+const SD_SEG=[[-4.6,-1.7],[-1.05,1.05],[1.7,4.6]];
+const SD_RIV=[
+  {n:'Kit',lbl:'Easy',look:{name:'Kit',sp:'adelie',hat:'beanie',scarf:'#4a90d9'},react:.55,dodge:.28,err:.85,wind:[.4,.7],cover:[1.3,2.4],peek:[.8,1.5],speed:2.6,lead:0,mult:1,coins:25,
+    hi:['Um, hi! Go easy on me?','I\'ve been practising! A little.'],hitMe:['I hit you! Sorry! Not sorry!','Whoa, it actually worked!'],hitThem:['Eep! Cold cold cold!','Okay, that was a good one.'],
+    block:['My wall saved me!','Phew!'],rWin:['I won a round?!','Did everyone see that?'],rLose:['Oof. Next round!','You\'re really good at this.'],mWin:'I won? I WON! Cocoa\'s on me!',mLose:'You\'re amazing! Teach me sometime?'},
+  {n:'Nova',lbl:'Normal',look:{name:'Nova',sp:'gentoo',hat:'party',scarf:'#ff6ad5'},react:.34,dodge:.55,err:.5,wind:[.5,.85],cover:[.8,1.7],peek:[.45,1],speed:3.4,lead:.5,mult:1.5,coins:40,
+    hi:['Ready to get frosted?','I\'m as quick on snow as I am on skates!'],hitMe:['Splat! Snow way you dodged that!','Ice to meet you!'],hitThem:['Lucky shot!','Hey, watch the party hat!'],
+    block:['Ha! The wall says no!','Nice try!'],rWin:['Gold medal round!','Too speedy for you!'],rLose:['Okay, okay. Warm-up\'s over.','Hmph. Rematch round!'],mWin:'Gold medal throw! Rematch anytime!',mLose:'Okay, you\'re good. Really good. Rematch?'},
+  {n:'Sol',lbl:'Hard',look:{name:'Sol',sp:'rockhopper',hat:'flowerc',scarf:'#ffd068'},react:.2,dodge:.8,err:.27,wind:[.6,1],cover:[.5,1.1],peek:[.3,.7],speed:4.2,lead:.9,mult:2,coins:60,
+    hi:['Hope you brought mittens!','Nobody out-throws Sol!'],hitMe:['Brrr-illiant, if I say so myself!','Too slow, snowflake!'],hitThem:['Hmph. A warm-up throw.','Not bad... for a beginner!'],
+    block:['Fort Sol stands strong!','Nope!'],rWin:['Another one for Sol!','Is that all you\'ve got?'],rLose:['Wait, what?!','You\'re tougher than you look.'],mWin:'Undefeated! ...Want to try again?',mLose:'You beat Sol? Respect, champ.'}];
+const SD_TAUNT=['Come out, come out!','Building an igloo back there?','Peekaboo!','I can see your hat!'];
+const SD_EMO=['👋 Hi!','Nice shot!','Bring it on! ❄️','Good game!'];
+const SD={mode:'bot',diff:1,riv:SD_RIV[1],net:null,ask:null,inv:new Map(),tpPeer:null,oppName:'Nova',oppLook:null,
+  ph:'off',round:0,timer:0,hp:{me:3,op:3},rw:{me:0,op:0},wall:{me:[4,4,4],op:[4,4,4]},hits:0,taken:0,t:0,hitstop:0,ended:false,
+  me:null,op:null,ai:null,balls:[],decals:[],dots:[],ret:null,retMat:null,walls3:null,fr:[],ui:null,hudKey:'',bub:{me:0,op:0},talkCd:0,hideT:0,
+  bid:0,touch:false,btn:0,mduck:false,tl:false,tr:false,td:false,pAim:false,ptr:null,aimX:0,aimY:1.3,tick:0,lobby:false,lobKey:'',cf:false,v1:null,v2:null,rc:null,rv:null};
+function SD_rand(r){return MG3_rand(r[0],r[1])}
+function SD_gauss(){return(Math.random()+Math.random()+Math.random()-1.5)*1.15}
+function SD_wh(hp){return hp<=0?.35:.5+.8*hp/SD_WMAX}
+function SD_seg(x){for(let i=0;i<3;i++){const s=SD_SEG[i];if(x>=s[0]-.12&&x<=s[1]+.12)return i}return -1}
+function SD_segC(j){return(SD_SEG[j][0]+SD_SEG[j][1])/2}
+function SD_cover(side,x){const j=SD_seg(x);return j>=0&&SD.wall[side][j]>=2}
+function SD_live(){return MG3.open&&MG3.key==='duel'}
+function SD_on(){return SD.mode==='online'&&!!SD.net}
+function SD_auth(){return!SD_on()||SD.net.host}
+function SD_name(side){return side==='me'?'You':SD.oppName}
+
+/* ---------- CSS ---------- */
+function SD_css(){if(document.getElementById('sdcss'))return;const st=document.createElement('style');st.id='sdcss';st.textContent=`
+#mg3 .sdB{position:absolute;left:50%;top:3.3em;transform:translateX(-50%);display:flex;align-items:stretch;gap:.45em;pointer-events:none;font-size:.95em}
+#mg3 .sdP{background:rgba(18,26,48,.82);border-radius:.8em;padding:.25em .75em .3em;min-width:7.5em;box-shadow:0 .15em 0 rgba(0,0,0,.25)}
+#mg3 .sdP.op{text-align:right}#mg3 .sdP b{font-weight:400;display:block;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+#mg3 .sdP.me b{color:#9fe0ff}#mg3 .sdP.op b{color:#ffb0d8}
+#mg3 .sdH{letter-spacing:.06em;font-size:1.05em}#mg3 .sdH i{font-style:normal;transition:opacity .3s,transform .3s;display:inline-block}#mg3 .sdH i.off{opacity:.22;transform:scale(.7)}
+#mg3 .sdR{display:inline-flex;gap:.22em;margin-left:.35em;vertical-align:middle}#mg3 .sdP.op .sdR{margin:0 .35em 0 0}
+#mg3 .sdR i{width:.62em;height:.62em;border-radius:50%;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 .1em rgba(255,255,255,.45)}#mg3 .sdR i.on{background:#ffd068;box-shadow:0 0 .4em #ffd068}
+#mg3 .sdA{display:flex;gap:.25em;margin-top:.15em;align-items:center;font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:.72em;opacity:.9}
+#mg3 .sdA i{width:1.05em;height:1.05em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d6e6f5 70%,#a9c3dc);box-shadow:0 0 0 .1em #2a3550;transition:transform .2s,opacity .2s}#mg3 .sdA i.off{opacity:.18;transform:scale(.6)}
+#mg3 .sdA.pulse i:not(.off){animation:sdPulse .5s ease-in-out infinite alternate}@keyframes sdPulse{to{transform:scale(1.2)}}
+#mg3 .sdT{background:#fff7e4;color:#2a1e14;border-radius:.8em;min-width:2.6em;display:grid;place-items:center;font-size:1.45em;box-shadow:0 .15em 0 var(--plank-edge,#a4794a)}
+#mg3 .sdT.low{color:#d8344a;animation:sdPulse .5s ease-in-out infinite alternate}
+#mg3 .sdBan{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:3.2em;color:#fff;text-shadow:0 .07em 0 #2a1e14,0 0 .5em rgba(40,80,160,.6);white-space:nowrap;pointer-events:none;opacity:0}
+#mg3 .sdBan.go{animation:sdBan 1.25s cubic-bezier(.2,1.4,.4,1) forwards}#mg3 .sdBan small{display:block;font-size:.38em;text-align:center;color:#ffe3a3}
+@keyframes sdBan{0%{transform:translate(-50%,-50%) scale(.3) rotate(-8deg);opacity:0}18%{transform:translate(-50%,-50%) scale(1.12) rotate(2deg);opacity:1}30%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-80%) scale(1);opacity:0}}
+#mg3 .sdBub{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#2a1e14;font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:.95em;padding:.3em .75em;border-radius:1em;box-shadow:0 .15em 0 rgba(0,0,0,.25);pointer-events:none;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s}
+#mg3 .sdBub.on{opacity:1;animation:sdBubIn .3s cubic-bezier(.2,1.6,.4,1)}#mg3 .sdBub:after{content:'';position:absolute;left:50%;bottom:-.45em;margin-left:-.45em;border:.45em solid transparent;border-bottom:0;border-top-color:#fff}
+@keyframes sdBubIn{from{transform:translate(-50%,-100%) scale(.4)}}
+#mg3 .sdTouch button{position:absolute;bottom:2.7em;width:4.2em;height:4.2em;border-radius:50%;border:0;background:rgba(18,26,48,.5);color:#fff;font:inherit;font-size:1.05em;pointer-events:auto;box-shadow:0 0 0 .15em rgba(255,255,255,.55);touch-action:none}
+#mg3 .sdTouch .l{left:.9em}#mg3 .sdTouch .r{left:5.6em}#mg3 .sdTouch .d{right:.9em;width:5em;height:5em;font-size:.95em}#mg3 .sdTouch button.on{background:rgba(74,144,217,.8)}
+#mg3 .sdEmo{position:absolute;right:.7em;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:.35em;pointer-events:auto}
+#mg3 .sdEmo button{border:0;border-radius:999px;background:rgba(18,26,48,.72);color:#fff;font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:.8em;padding:.35em .7em;cursor:pointer;box-shadow:0 .12em 0 rgba(0,0,0,.3)}
+#mg3 .sdEmo button:active{transform:translateY(.1em)}
+#mg3 .sdCf{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;background:var(--plank,#ecd6aa);color:var(--ink,#2a1e14);border-radius:1em;padding:.8em 1.2em;text-align:center;box-shadow:0 0 0 .25em var(--frame,#6b4a2b),0 1em 2em rgba(0,0,0,.45);z-index:3}
+#mg3 .sdCf p{font-family:Nunito,system-ui,sans-serif;font-weight:800;margin:.2em 0 .6em}
+#mg3 .sdDfs{display:flex;gap:.45em;justify-content:center;margin:.35em 0 .45em}
+#mg3 .sdDf{flex:1;border:0;border-radius:.8em;padding:.38em .3em;background:#fff7e4;font:inherit;color:inherit;cursor:pointer;box-shadow:0 .18em 0 var(--plank-edge,#a4794a);font-size:1.05em}
+#mg3 .sdDf small{display:block;font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:.68em;opacity:.75}
+#mg3 .sdDf.on{background:#ffd068;box-shadow:0 .18em 0 #b8862a,inset 0 0 0 .14em #2a1e14}
+#mg3 .sdList{text-align:left;font-family:Nunito,system-ui,sans-serif;max-height:13em;overflow:auto;margin:.3em 0}
+#mg3 .sdRow{display:flex;align-items:center;gap:.5em;background:rgba(255,255,255,.5);border-radius:.6em;padding:.35em .6em;margin:.25em 0}
+#mg3 .sdRow b{flex:1;font-weight:800}#mg3 .sdRow small{opacity:.7;font-weight:700}
+#mg3 .sdRow button{border:0;border-radius:999px;background:#4a90d9;color:#fff;font-family:var(--display);font-size:.95em;padding:.25em .9em;cursor:pointer;box-shadow:0 .15em 0 #2b5f96}
+#mg3 .sdSpin{display:inline-block;animation:sdSpin 1.2s linear infinite}@keyframes sdSpin{to{transform:rotate(360deg)}}
+@media (max-width:560px){#mg3 .sdB{font-size:.8em;top:3.6em}#mg3 .sdP{min-width:6em;padding:.2em .5em}#mg3 .sdBan{font-size:2.3em}#mg3 .sdEmo{top:auto;bottom:8.5em;transform:none}}
+`;document.head.appendChild(st)}
+
+/* ---------- HUD ---------- */
+function SD_q(s){return MG3.el?MG3.el.querySelector(s):null}
+function SD_ui(){const ui=MG3_q('.mg3ui');if(!ui)return;SD_css();
+  ui.innerHTML=`<div class="sdB"><div class="sdP me"><b class="sdN">You</b><span class="sdH"></span><span class="sdR"></span><div class="sdA"></div></div><div class="sdT">45</div><div class="sdP op"><b class="sdN"></b><span class="sdR"></span><span class="sdH"></span></div></div>
+  <div class="sdBan"></div><div class="sdBub" data-s="op"></div><div class="sdBub" data-s="me"></div>
+  <div class="sdTouch" hidden><button class="l" aria-label="Move left">◀</button><button class="r" aria-label="Move right">▶</button><button class="d" aria-label="Duck and scoop">DUCK</button></div>
+  <div class="sdEmo" hidden>${SD_EMO.map((t,i)=>`<button data-e="${i}">${t}</button>`).join('')}</div><div class="sdCf" hidden></div>`;
+  SD.ui={B:ui.querySelector('.sdB'),T:ui.querySelector('.sdT'),me:ui.querySelector('.sdP.me'),op:ui.querySelector('.sdP.op'),ban:ui.querySelector('.sdBan'),
+    bub:{op:ui.querySelector('.sdBub[data-s="op"]'),me:ui.querySelector('.sdBub[data-s="me"]')},touch:ui.querySelector('.sdTouch'),emo:ui.querySelector('.sdEmo'),cf:ui.querySelector('.sdCf')};
+  const hold=(b,k)=>{const on=e=>{e.preventDefault();e.stopPropagation();SD[k]=true;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(_){}},
+    off=e=>{if(e){e.preventDefault();e.stopPropagation()}SD[k]=false;b.classList.remove('on')};
+    b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',()=>off())};
+  hold(ui.querySelector('.sdTouch .l'),'tl');hold(ui.querySelector('.sdTouch .r'),'tr');hold(ui.querySelector('.sdTouch .d'),'td');
+  SD.ui.emo.addEventListener('pointerdown',e=>e.stopPropagation());
+  SD.ui.emo.addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;e.stopPropagation();SD_emote(+b.dataset.e)});
+  SD.hudKey='';SD_touchUI()}
+function SD_touchUI(){if(!SD.ui)return;SD.ui.touch.hidden=!(SD.touch&&MG3.state==='play');SD.ui.emo.hidden=!(SD_on()&&MG3.state==='play')}
+function SD_hud(){const U=SD.ui;if(!U)return;const tl=Math.max(0,Math.ceil(SD.timer));
+  const key=[SD.hp.me,SD.hp.op,SD.rw.me,SD.rw.op,SD.me?SD.me.ammo:0,tl,SD.oppName,SD.ph].join('|');if(key===SD.hudKey)return;SD.hudKey=key;
+  const hearts=n=>{let s='';for(let i=0;i<SD_HP;i++)s+=`<i class="${i<n?'':'off'}">❄</i>`;return s},pips=n=>{let s='';for(let i=0;i<3;i++)s+=`<i class="${i<n?'on':''}"></i>`;return s};
+  U.me.querySelector('.sdH').innerHTML=hearts(SD.hp.me);U.me.querySelector('.sdR').innerHTML=pips(SD.rw.me);
+  U.op.querySelector('.sdH').innerHTML=hearts(SD.hp.op);U.op.querySelector('.sdR').innerHTML=pips(SD.rw.op);U.op.querySelector('.sdN').textContent=SD.oppName;
+  const am=SD.me?SD.me.ammo:0;let a='';for(let i=0;i<SD_AM;i++)a+=`<i class="${i<am?'':'off'}"></i>`;const A=U.me.querySelector('.sdA');A.innerHTML=a+(am?'':'<span>&nbsp;duck to scoop!</span>');A.classList.toggle('pulse',!am);
+  U.T.textContent=SD.ph==='play'||SD.ph==='intro'?tl:'·';U.T.classList.toggle('low',SD.ph==='play'&&tl<=10);MG3_hud()}
+function SD_banner(t,sub){const b=SD.ui&&SD.ui.ban;if(!b)return;b.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'');b.classList.remove('go');void b.offsetWidth;b.classList.add('go')}
+function SD_say(side,text,dur){const b=SD.ui&&SD.ui.bub[side];if(!b||!text)return;b.textContent=text;b.classList.remove('on');void b.offsetWidth;b.classList.add('on');SD.bub[side]=dur||2.4}
+function SD_line(kind,force){if(SD.mode!=='bot'||!SD.riv)return;if(!force&&SD.talkCd>0)return;const L=SD.riv[kind];if(!L)return;SD_say('op',Array.isArray(L)?MG3_pick(L):L,2.6);SD.talkCd=3}
+function SD_bubUpd(dt){if(!SD.ui||!MG3.cam)return;for(const side of['me','op']){const b=SD.ui.bub[side];if(SD.bub[side]>0){SD.bub[side]-=dt;if(SD.bub[side]<=0){b.classList.remove('on');continue}
+    const u=SD[side];if(!u)continue;const v=SD.v1.copy(u.pk.rig.position);v.y+=u.duck?2.1:2.95;v.project(MG3.cam);b.style.left=MG3_cl((v.x+1)*50,10,90).toFixed(1)+'%';b.style.top=MG3_cl((1-v.y)*50,12,90).toFixed(1)+'%'}}}
+
+/* ---------- arena ---------- */
+function SD_unit(side,pk){const ball=sph(.15,'#ffffff');outline3(ball,.02);ball.castShadow=true;const L=pk.fl[0];if(L){L.add(ball);ball.position.set(-.05,-.68,.13)}
+  const u={side,pk,ball,x:0,vx:0,duck:false,c:0,charging:false,ammo:SD_AM,scoop:0,thrT:9,kb:0,netX:0,chT:0};pk.ctl=SD_ctl(u);return u}
+function SD_ctl(u){return(tg,pk,dt)=>{const c=u.c,th=u.thrT,dir=u.side==='me'?-1:1;pk.walk=Math.min(1,Math.abs(u.vx)/3);tg.tilt=MG3_cl(u.vx*.05*dir,-.18,.18);tg.hy=0;
+  if(u.duck&&!u.charging){tg.crouch=.42;tg.y=-.32;tg.hx=.32;if(u.ammo<SD_AM&&SD.ph!=='over'){const s=Math.sin(pk.t*11);tg.lx=-.7+s*.6;tg.rx=-.7-s*.6;tg.lz=tg.rz=.55}else{tg.lz=tg.rz=.15}}
+  else if(u.charging){tg.lz=1.9+.5*c;tg.lx=.5+.6*c;tg.spin=-.55*c;tg.lean=-.14*c;tg.crouch=.06*c;tg.rz=.75;tg.hx=-.12;if(c>=1)tg.tilt+=Math.sin(pk.t*40)*.035}
+  else if(th<.42){const k=th/.42;pk.rate=30;tg.lx=-1.5+k*1.2;tg.lz=1.4-k*.6;tg.lean=.3*(1-k);tg.spin=.45*(1-k);tg.rz=.5}
+  u.ball.visible=(u.charging||(!u.duck&&th>.2))&&u.ammo>0}}
+function SD_wallSeg(side,j){const s=SD_SEG[j],w=s[1]-s[0],g=new THREE.Group(),n=Math.max(2,Math.round(w/.72)),bw=w/n;g.position.set(SD_segC(j),0,side==='me'?SD_WZ:-SD_WZ);
+  for(let r=0;r<2;r++)for(let i=0;i<n;i++){const off=r?bw*.5:0,x=-w/2+bw*(i+.5)+off;if(r&&i===n-1&&off)continue;const b=box(bw*.96,.62,.72,(i+r)%2?'#f7fbff':'#e9f2fb',x,.31+r*.63,0);b.rotation.y=MG3_rand(-.05,.05);b.rotation.z=MG3_rand(-.03,.03);g.add(b)}
+  g.add(sph(.3,'#ffffff',-w/2+.1,1.28,0,1.3,.45,1.2));g.add(sph(.28,'#ffffff',w/2-.15,1.27,.05,1.4,.4,1.1));outline3(g,.025);g.userData.h=1.3;return g}
+function SD_flag(x,z,col){const g=new THREE.Group();g.position.set(x,0,z);g.add(cyl(.05,.05,2.6,'#6b4a2b',0,1.3,0));const f=box(.8,.5,.04,col,.42,2.3,0);g.add(f);g.add(sph(.08,'#ffd068',0,2.62,0));
+  MG3.upd.push(()=>{f.rotation.y=Math.sin(MG3.t*3+x)*.25;f.scale.x=.9+Math.sin(MG3.t*5+x)*.1});return g}
+function SD_build(root){const sc=MG3.scene;sc.background=MG3_sky('#7fb6e6','#f3f8fd','#cfe3f5');sc.fog=new THREE.Fog('#e4edf7',26,80);MG3.hemi.intensity=.82;MG3.sun.position.set(-7,20,12);MG3.fovGoal=46;
+  root.add(box(90,1,80,'#f4f8fc',0,-.5,-8));
+  const lane=sph(1,'#e6eff8',0,.005,0,4.6,.01,4.2);lane.receiveShadow=true;lane.castShadow=false;root.add(lane);
+  for(let i=0;i<26;i++){const p=sph(MG3_rand(.2,.5),'#eaf2fa',MG3_rand(-7,7),0,MG3_rand(-3.4,3.4),1.6,.18,1.2);p.castShadow=false;root.add(p)}
+  /* Mabel's Cocoa Shack + yard backdrop */
+  const sh=new THREE.Group();sh.position.set(-2,0,-21);root.add(sh);sh.add(box(13,6,3,'#c8644a',0,3,0));sh.add(box(13.6,.5,3.6,'#5a3326',0,6.2,0));sh.add(box(13.8,.55,3.8,'#ffffff',0,6.6,0));
+  sh.add(box(1.6,2.2,.1,'#4a2a1f',0,1.1,1.53));for(const s of[-1,1])sh.add(box(2,1.4,.1,'#ffd68a',s*4,3.6,1.53,{emissive:'#ffcc66',emissiveIntensity:.5}));outline3(sh,.04);
+  const trees=['holiday/tree-snow-a','holiday/tree-snow-b','holiday/tree-snow-c','nature/tree_pineRoundA','nature/tree_pineRoundC'];
+  for(let i=0;i<18;i++){const L=i%2?1:-1,x=i<10?MG3_rand(-26,26):L*MG3_rand(11,16),z=i<10?MG3_rand(-30,-24):MG3_rand(-18,6),h=MG3_rand(3.5,6.5);if(i<10&&Math.abs(x+2)<8)continue;
+    const t=MG3_model(MG3_pick(trees),{h},cone(h*.3,h,'#2f6b4a',0,h/2,0));t.position.set(x,0,z);t.rotation.y=Math.random()*6;root.add(t)}
+  for(let i=0;i<8;i++){const f=MG3_model('holiday/cabin-fence',{w:2.4},box(2.4,1,.15,'#8a5a36',0,.5,0));f.position.set(-12+i*2.45+(i>3?6:0),0,-15.5);root.add(f)}
+  const sm=MG3_model('holiday/snowman',{h:2.2},sph(.8,'#ffffff',0,.8,0));sm.position.set(-8.6,0,-2.5);sm.rotation.y=.6;root.add(sm);
+  for(const[x,z]of[[-7.4,4.2],[7.4,4.2],[-7.4,-4.2],[7.4,-4.2]]){const l=MG3_model('holiday/lantern',{h:2},box(.3,1.8,.3,'#2a2f3a',0,.9,0));l.position.set(x,0,z);root.add(l)}
+  const pile=MG3_model('holiday/snow-pile',{w:2.4},sph(1,'#ffffff',0,0,0,1.2,.5,1));pile.position.set(8.8,0,-1.5);root.add(pile);
+  const gift=MG3_model('holiday/present-a-round',{h:.7},box(.6,.6,.6,'#e5484d',0,.3,0));gift.position.set(-9.4,0,1.6);root.add(gift);
+  /* bunting across the field */
+  const bc=['#e5484d','#ffd068','#5fd0b8','#4a90d9','#ff6ad5'];for(let i=0;i<17;i++){const t=(i+.5)/17,x=-8+16*t,y=4.6-Math.sin(t*MG3_PI)*.8;const fl=cone(.22,.42,bc[i%5],x,y-.25,0);fl.rotation.x=MG3_PI;fl.scale.z=.12;fl.castShadow=false;root.add(fl)}
+  for(const s of[-1,1])root.add(cyl(.07,.07,4.8,'#6b4a2b',s*8.1,2.4,0));
+  /* forts */
+  SD.walls3={me:[],op:[]};for(const side of['me','op'])for(let j=0;j<3;j++){const g=SD_wallSeg(side,j);root.add(g);SD.walls3[side].push(g)}
+  root.add(SD_flag(-4.9,SD_WZ+.2,S.scarf||'#4a90d9'));root.add(SD_flag(4.9,SD_WZ+.2,S.scarf||'#4a90d9'));
+  SD.flagsOp=[SD_flag(-4.9,-SD_WZ-.2,'#ff6ad5'),SD_flag(4.9,-SD_WZ-.2,'#ff6ad5')];SD.flagsOp.forEach(f=>root.add(f));
+  for(const z of[SD_WZ+1.3,-SD_WZ-1.3])for(const x of[-4.4,4.4]){for(let i=0;i<4;i++)root.add(sph(.16,'#ffffff',x+(i%2)*.3-.15,.15+(i>1?.25:0),z+(i===1?.2:0)))}
+  root.add(MG3_points(240,[-16,16,0,13,-22,12],{fall:1.1,size:.13,wind:.15}));
+  /* penguins */
+  SD.me=SD_unit('me',MG3_peng(MG3_me(),{pos:MG3_V(0,0,SD_PZ),ry:MG3_PI}));root.add(SD.me.pk.rig);
+  SD_setOpp(SD.riv.look);
+  SD.fr=MG3_friends('yard',4).filter(f=>!SD_RIV.some(r=>r.n===f.name)).slice(0,2);while(SD.fr.length<2)SD.fr.push({name:'Pal',sp:'chinstrap',hat:'cap',scarf:'#5fd0b8'});
+  SD.fr=SD.fr.map((lk,i)=>{const s=i?1:-1,f=MG3_peng(lk,{pos:MG3_V(s*6.9,0,1.4),ry:-s*(MG3_PI/2-.35)});root.add(f.rig);f.ctl=tg=>{tg.hy=Math.sin(MG3.t*.9+i)*.5};return f});
+  /* pooled snowballs, ground shadows, aim dots, reticle */
+  SD.pool=[];const shM=new THREE.MeshBasicMaterial({color:'#1b2a44',transparent:true,opacity:.22,depthWrite:false});MG3.mats.set('sdsh',shM);const shG=new THREE.CircleGeometry(.2,14);MG3.geo.sdsh=shG;
+  for(let i=0;i<12;i++){const m=sph(.17,'#ffffff');outline3(m,.022);m.visible=false;root.add(m);const s=new THREE.Mesh(shG,shM);s.rotation.x=-MG3_PI/2;s.visible=false;root.add(s);SD.pool.push({m,s,live:false})}
+  const dm=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.9,depthWrite:false,depthTest:false});MG3.mats.set('sddot',dm);SD.dotMat=dm;SD.dots=[];
+  for(let i=0;i<14;i++){const d=new THREE.Mesh(MG3_geo('s'),dm);d.scale.setScalar(.06);d.visible=false;d.renderOrder=5;root.add(d);SD.dots.push(d)}
+  SD.retMat=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.95,depthTest:false,depthWrite:false,side:THREE.DoubleSide});MG3.mats.set('sdret',SD.retMat);
+  SD.ret=new THREE.Group();const r1=new THREE.Mesh(MG3_geo('r'),SD.retMat);r1.scale.setScalar(.6);const r0=new THREE.Mesh(MG3_geo('r'),SD.retMat);r0.scale.setScalar(.42);const r2=new THREE.Mesh(MG3_geo('s'),SD.retMat);r2.scale.setScalar(.08);
+  for(const m of[r1,r0,r2]){m.renderOrder=10;SD.ret.add(m)}SD.ret.visible=false;root.add(SD.ret);
+  SD.v1=new THREE.Vector3();SD.v2=new THREE.Vector3();SD.rc=new THREE.Raycaster();SD.rv=new THREE.Vector2();
+  SD_ui();
+  MG3.el.addEventListener('pointerdown',e=>{SD.btn=e.button;if(e.pointerType==='touch'&&!SD.touch){SD.touch=true;SD_touchUI()}},true);
+  try{if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)SD.touch=true}catch(e){}
+  SD_camIdle(true)}
+function SD_setOpp(look){const root=MG3.root;if(!root)return;let kb=0;
+  for(const d of SD.decals)if(d.parent)d.parent.remove(d);SD.decals=[];
+  if(SD.op){kb=1;const pk=SD.op.pk,i=MG3.pengs.indexOf(pk);if(i>=0)MG3.pengs.splice(i,1);MG3_kill(pk.rig)}
+  SD.oppLook=look;SD.op=SD_unit('op',MG3_peng(look,{pos:MG3_V(0,0,-SD_PZ),ry:0}));root.add(SD.op.pk.rig);if(kb)MG3_kick(SD.op.pk,-3);
+  if(SD.flagsOp)for(const f of SD.flagsOp){const fl=f.children[1];if(fl&&fl.material)fl.material.color.set(look.scarf||'#ff6ad5').convertSRGBToLinear()}}
+function SD_camIdle(snap){const x=SD.me?SD.me.x:0;MG3_camTo(MG3_V(x*.5+2.3,4.9,SD_PZ+7),MG3_V(x*.25+.3,.6,-3.5),3,snap)}
+
+/* ---------- snowballs ---------- */
+function SD_spawn(from,sx,sy,sz,ex,ey,ez,T){let b=null;for(const p of SD.pool)if(!p.live){b=p;break}if(!b)return null;
+  Object.assign(b,{id:++SD.bid,live:true,from,sx,sy,sz,ex,ey,ez,T,t:0,wd:false,bd:false,pred:false,x:sx,y:sy,z:sz});b.m.visible=true;b.s.visible=true;b.m.position.set(sx,sy,sz);SD.balls.push(b);return b}
+function SD_free(b){b.live=false;b.m.visible=false;b.s.visible=false;const i=SD.balls.indexOf(b);if(i>=0)SD.balls.splice(i,1)}
+function SD_posAt(b,t,out){const k=t/b.T;out.x=b.sx+(b.ex-b.sx)*k;out.z=b.sz+(b.ez-b.sz)*k;out.y=b.sy+(b.ey-b.sy)*k+SD_GR/2*t*(b.T-t);return out}
+const SD_P={x:0,y:0,z:0},SD_AB={sx:0,sy:0,sz:0,ex:0,ey:0,ez:0,T:1};
+function SD_puff(x,y,z,n,big){SD.v2.set(x,y,z);MG3_burst(SD.v2,{n:n||10,c:['#ffffff','#eef6ff','#d6e8f8'],sp:big?3.4:2.2,up:big?3.4:2.4,g:12,s:big?.13:.1,life:.7,floor:0})}
+function SD_ballsUpd(dt){for(let i=SD.balls.length-1;i>=0;i--){const b=SD.balls[i];if(!b||!b.live)continue;const t0=b.t;b.t+=dt;SD_posAt(b,b.t,SD_P);
+    const tgt=b.from==='me'?'op':'me',sgn=tgt==='op'?-1:1,wz=sgn*SD_WZ,fz=sgn*SD_FZ;
+    if(!b.wd&&(sgn<0?SD_P.z<=wz:SD_P.z>=wz)){b.wd=true;const kW=(wz-b.sz)/(b.ez-b.sz),tW=kW*b.T,X=b.sx+(b.ex-b.sx)*kW,Y=b.sy+(b.ey-b.sy)*kW+SD_GR/2*tW*(b.T-tW),j=SD_seg(X);
+      if(j>=0&&Y<SD_wh(SD.wall[tgt][j])+.12&&Y>-.2){SD_wallHit(tgt,j,X,Math.max(.3,Y),wz,false);SD_free(b);continue}}
+    if(!b.bd&&b.t>=b.T){b.bd=true;if(SD_bodyTest(b,tgt)){SD_free(b);continue}}
+    if(SD_P.y<=.08||Math.abs(SD_P.z)>16){SD_puff(SD_P.x,.05,SD_P.z,7);MG3_ripple(SD.v2.set(SD_P.x,.03,SD_P.z),{c:'#ffffff',r:.7,life:.6,op:.7});MG3_s('snowhit',{v:.14,rate:1.35});SD_free(b);continue}
+    b.m.position.set(SD_P.x,SD_P.y,SD_P.z);const vx=(b.ex-b.sx)/b.T,vz=(b.ez-b.sz)/b.T,vy=(b.ey-b.sy)/b.T+SD_GR/2*(b.T-2*b.t),sp=Math.hypot(vx,vy,vz);
+    SD.v1.set(SD_P.x+vx,SD_P.y+vy,SD_P.z+vz);b.m.lookAt(SD.v1);const st=1+Math.min(.6,sp*.025);b.m.scale.set(1/Math.sqrt(st),1/Math.sqrt(st),st);
+    b.s.position.set(SD_P.x,.02,SD_P.z);const hs=MG3_cl(1-SD_P.y/6,.35,1);b.s.scale.setScalar(hs)}}
+/* does a snowball crossing the target's front plane hit their body? */
+function SD_bodyTest(b,side){const u=SD[side];if(!u)return false;const auth=SD_auth(),x=b.ex,y=b.ey;
+  const tx=(side==='op'&&SD_on()&&auth)?u.netX:u.x,top=u.duck?.95:2.25;if(Math.abs(x-tx)>.79||y<-.1||y>top+.1)return false;
+  const covered=u.duck&&SD_cover(side,tx);
+  if(!auth){/* guest: show a little pop now; the host's verdict brings the real splat */SD_puff(x,Math.max(.3,y),b.ez,6);b.pred=true;return true}
+  if(covered){const j=SD_seg(tx);SD_wallHit(side,j,x,Math.min(y,SD_wh(SD.wall[side][j])),side==='op'?-SD_WZ:SD_WZ,true);return true}
+  SD_bodyHit(side,x,y);return true}
+function SD_wallHit(side,j,x,y,z,block,fromNet){const auth=SD_auth()&&!fromNet;
+  if(auth){const was=SD.wall[side][j];SD.wall[side][j]=Math.max(0,was-1);if(SD_on())SD_ev({k:'h',v:SD_role(side),ty:block?'k':'w',j,x:+x.toFixed(2),y:+y.toFixed(2)});}
+  SD_puff(x,y,z,block?14:10,block);MG3_s('snowhit',{v:.34,rate:.75+Math.random()*.1},()=>sfx.poof());
+  const g=SD.walls3&&SD.walls3[side][j];if(g)g.userData.jig=.25;
+  if(SD.wall[side][j]===0&&auth){SD_puff(SD_segC(j),.6,z,22,true);MG3_s('snowhit',{v:.5,rate:.6})}
+  if(block){MG3_pop('Blocked!',SD.v2.set(x,y+.6,z),'sm');if(side==='op')SD_line('block');}
+  if(!SD_on()||SD.net.host)SD_hud()}
+function SD_bodyHit(side,x,y,fromNet){const auth=SD_auth()&&!fromNet;
+  if(auth){SD.hp[side]=Math.max(0,SD.hp[side]-1);if(SD_on())SD_ev({k:'h',v:SD_role(side),ty:'b',j:-1,x:+x.toFixed(2),y:+y.toFixed(2)})}
+  if(side==='op'){SD.hits++;MG3.score+=10}else SD.taken++;
+  SD_hitFx(side,x,y);SD_hud();
+  if(auth&&SD.hp[side]<=0&&SD.ph==='play')SD_roundEnd(side==='me'?'op':'me')}
+function SD_hitFx(side,x,y){const u=SD[side];if(!u)return;const pk=u.pk,z=side==='op'?-SD_FZ:SD_FZ;
+  SD_puff(x,y,z,18,true);SD.v2.set(x,y,z);MG3_burst(SD.v2,{n:6,c:'#ffffff',sp:1.4,up:1,g:6,s:.18,life:.5});
+  MG3_s('snowhit',{v:.75,rate:.95+Math.random()*.12},()=>sfx.splat());u.kb=.6;u.charging=false;u.c=0;MG3_act(pk,'dizzy',.75);MG3_kick(pk,3.6);
+  /* a snow splat sticks to the penguin's front */
+  const ly=MG3_cl(y,.45,2.05),lx=MG3_cl((x-u.x)*(side==='me'?-1:1),-.45,.45),lz=ly>1.45?.42:.58;
+  const d=new THREE.Mesh(MG3_geo('s'),MG3_mat('#ffffff'));d.scale.set(.25,.21,.08);d.position.set(lx,ly,lz);d.rotation.z=Math.random()*3;pk.p.add(d);SD.decals.push(d);
+  for(let i=0;i<3;i++){const e=new THREE.Mesh(MG3_geo('s'),MG3_mat('#ffffff'));e.scale.setScalar(.06+Math.random()*.04);e.position.set(lx+MG3_rand(-.22,.22),ly-MG3_rand(.05,.2),lz+.02);pk.p.add(e);SD.decals.push(e)}
+  if(SD.decals.length>40){const o=SD.decals.shift();if(o.parent)o.parent.remove(o)}
+  SD.hitstop=.07;MG3.shake=side==='me'?1:.45;if(side==='me'){MG3_flash('#dff3ff',.6);MG3_pop('SPLAT!',SD.v2.set(x,y+.4,z-1.5),'big')}else MG3_pop('SPLAT!',SD.v2.set(x,y+.8,z),'gold');
+  for(const f of SD.fr)MG3_act(f,Math.random()<.5?'cheer':'clap',.9);
+  if(side==='me'){SD_line('hitMe');if(SD.mode==='bot'&&SD.op)MG3_act(SD.op.pk,'hopjoy',.6)}else SD_line('hitThem')}
+function SD_role(side){/* host-frame role of a local side */const host=!SD_on()||SD.net.host;return side==='me'?(host?'h':'g'):(host?'g':'h')}
+
+/* ---------- throwing ---------- */
+function SD_throwFrom(u,ex,ey,c){const T=1.1-.5*MG3_cl(c,.12,1),me=u.side==='me',hx=u.x+(me?.45:-.45),hz=me?SD_PZ-SD_HZ:-SD_PZ+SD_HZ;
+  SD_spawn(u.side,hx,2.2,hz,ex,ey,me?-SD_FZ:SD_FZ,T);u.thrT=0;u.charging=false;u.c=0;MG3_kick(u.pk,-2.4);
+  MG3_s('throw',{v:.5,rate:MG3_rand(.95,1.12)},()=>sfx.whoosh());return{hx,hz,T}}
+function SD_myThrow(){const me=SD.me;if(!me.charging)return;const c=Math.max(.12,me.c);let ex=SD.aimX,ey=SD.aimY;
+  if(me.chT>.7){const w=Math.min(.6,(me.chT-.7)*.5);ex+=SD_gauss()*w;ey+=SD_gauss()*w*.5}
+  me.ammo--;const r=SD_throwFrom(me,ex,ey,c);MG3_meterOff();SD_aimShow(false);SD_hud();
+  if(SD_on())SD_ev({k:'t',x0:+r.hx.toFixed(2),y0:2.2,ex:+ex.toFixed(2),ey:+ey.toFixed(2),T:+r.T.toFixed(3)});
+  else if(SD.ai){const b=SD.balls[SD.balls.length-1];if(b)SD.ai.re.push({at:SD.t+SD.riv.react*(.8+.4*Math.random()),b,id:b.id})}}
+function SD_startCharge(){const me=SD.me;if(!me||MG3.state!=='play'||SD.ph!=='play'||me.charging)return;
+  if(me.ammo<=0){MG3_hint('Out of snowballs! Duck (S / DUCK) to scoop more');tn(220,.12,{type:'triangle',v:.04,f2:160});SD.hintT=2.5;return}
+  if(me.thrT<.25)return;me.charging=true;me.c=0;me.chT=0;me.duck=false;SD.tick=0;
+  if(!SD.pAim){SD.aimX=MG3_cl(me.x,-SD_XM,SD_XM);SD.aimY=1.35}
+  MG3_meter('POWER: faster throws are harder to dodge',[[.66,1,'#ffd068']])}
+function SD_aimFromPtr(p){if(!p||!MG3.cam)return;SD.rv.set(p.nx,p.ny);SD.rc.setFromCamera(SD.rv,MG3.cam);const o=SD.rc.ray.origin,d=SD.rc.ray.direction;if(Math.abs(d.z)<1e-4)return;
+  const t=(-SD_FZ-o.z)/d.z;if(t<=0)return;SD.aimX=MG3_cl(o.x+d.x*t,-6,6);SD.aimY=MG3_cl(o.y+d.y*t,.1,3.4)}
+function SD_aimShow(on){if(SD.ret)SD.ret.visible=on;for(const d of SD.dots)d.visible=on}
+function SD_aimUpd(){const me=SD.me;if(!me.charging){SD_aimShow(false);return}SD_aimShow(true);
+  const T=1.1-.5*Math.max(.12,me.c),hx=me.x+.45,hz=SD_PZ-SD_HZ,b=SD_AB;b.sx=hx;b.sy=2.2;b.sz=hz;b.ex=SD.aimX;b.ey=SD.aimY;b.ez=-SD_FZ;b.T=T;
+  let col='#ffffff';const kW=(-SD_WZ-hz)/(-SD_FZ-hz),tW=kW*T,X=hx+(SD.aimX-hx)*kW,Y=2.2+(SD.aimY-2.2)*kW+SD_GR/2*tW*(T-tW),j=SD_seg(X);
+  const op=SD.op,top=op.duck?.95:2.25;if(j>=0&&Y<SD_wh(SD.wall.op[j])+.12)col='#ffb347';else if(Math.abs(SD.aimX-op.x)<.79&&SD.aimY<top+.1&&SD.aimY>-.1)col=op.duck&&SD_cover('op',op.x)?'#ffb347':'#6cf08a';
+  SD.retMat.color.set(col);SD.dotMat.color.set(col);
+  const n=SD.dots.length;for(let i=0;i<n;i++){SD_posAt(b,T*(i+1)/(n+1),SD_P);SD.dots[i].position.set(SD_P.x,SD_P.y,SD_P.z);SD.dots[i].scale.setScalar(.06+.05*(i/n))}
+  SD.ret.position.set(SD.aimX,SD.aimY,-SD_FZ+.15);SD.ret.quaternion.copy(MG3.cam.quaternion);const s=1+Math.sin(MG3.t*10)*.08;SD.ret.scale.setScalar(s);MG3_needle(me.c)}
+
+/* ---------- player control ---------- */
+function SD_meUpd(dt){const me=SD.me,K=MG3.keys,canAct=MG3.state==='play'&&SD.ph!=='over'&&SD.ph!=='wait';
+  const L=K.a||K.arrowleft||SD.tl,R=K.d||K.arrowright||SD.tr,wantDuck=canAct&&(K.s||K.arrowdown||K.shift||SD.td||SD.mduck);
+  me.thrT+=dt;if(me.charging&&wantDuck){me.charging=false;me.c=0;MG3_meterOff();SD_aimShow(false)}
+  me.duck=!me.charging&&wantDuck;
+  if(me.charging){me.c=Math.min(1,me.c+dt/.8);if(me.c>=1)me.chT+=dt;SD.tick-=dt;if(SD.tick<=0){SD.tick=.11;tn(360+me.c*520,.04,{type:'triangle',v:.018})}
+    if(!SD.pAim){const ax=(R?1:0)-(L?1:0);SD.aimX=MG3_cl(SD.aimX+ax*3.6*dt,-6,6);if(K.w||K.arrowup)SD.aimY=Math.min(3.2,SD.aimY+2*dt)}
+    me.vx*=Math.max(0,1-dt*14)}
+  else if(canAct){const sp=me.duck?1.9:4.3,ax=(R?1:0)-(L?1:0);me.vx+=(ax*sp-me.vx)*Math.min(1,dt*14)}else me.vx*=Math.max(0,1-dt*10);
+  me.x=MG3_cl(me.x+me.vx*dt,-SD_XM,SD_XM);if(Math.abs(me.x)>=SD_XM)me.vx=0;
+  if(me.duck&&me.ammo<SD_AM&&canAct){me.scoop+=dt;if(me.scoop>=.6){me.scoop=0;me.ammo++;MG3_kick(me.pk,1.2);MG3_s('snowsteps',{v:.28,dur:.22,rate:1.2},()=>nz(.1,{f:1600,q:1,v:.03}));tn(880+me.ammo*120,.06,{type:'triangle',v:.025});SD_hud()}}else me.scoop=0;
+  if(me.duck)SD.hideT+=dt;else SD.hideT=0;if(SD.hideT>6&&SD.mode==='bot'&&SD.talkCd<=0){SD_say('op',MG3_pick(SD_TAUNT),2.2);SD.talkCd=5;SD.hideT=0}}
+function SD_unitPose(u,dt){u.kb*=Math.exp(-6*dt);u.pk.rig.position.x=u.x;u.pk.rig.position.z=(u.side==='me'?SD_PZ+u.kb:-SD_PZ-u.kb)}
+
+/* ---------- AI rival ---------- */
+function SD_aiReset(){SD.ai={st:'peek',t:SD_rand(SD.riv.peek)+.4,tx:MG3_rand(-2,2),cg:.6,re:[],wait:0}}
+function SD_aiSpot(){const u=SD.op;for(let k=0;k<6;k++){let x=MG3_rand(-3.9,3.9);if(SD.riv.n==='Sol'||Math.random()<.5){const ok=[0,1,2].filter(j=>SD.wall.op[j]>=2);if(ok.length){const j=MG3_pick(ok);x=SD_segC(j)+MG3_rand(-.7,.7)}}if(Math.abs(x-u.x)>.7)return MG3_cl(x,-SD_XM,SD_XM)}return MG3_cl(-u.x*.5,-SD_XM,SD_XM)}
+function SD_aiCoverX(){const u=SD.op;let best=null,bd=1e9;for(let j=0;j<3;j++){if(SD.wall.op[j]<2)continue;const s=SD_SEG[j],x=MG3_cl(u.x,s[0]+.2,s[1]-.2),d=Math.abs(x-u.x);if(d<bd){bd=d;best=x}}return best}
+function SD_aiUpd(dt){const u=SD.op,R=SD.riv,A=SD.ai,me=SD.me;if(!A)return;u.thrT+=dt;
+  for(let i=A.re.length-1;i>=0;i--){const r=A.re[i];if(SD.t<r.at)continue;A.re.splice(i,1);if(r.b.live&&r.b.id===r.id&&!r.b.bd)SD_aiDodge(r.b)}
+  A.t-=dt;
+  if(A.st==='cover'){u.duck=true;u.charging=false;u.c=0;if(!SD_cover('op',u.x)){const x=SD_aiCoverX();if(x!=null)A.tx=x}
+    if(A.t<=0&&u.ammo>0&&(u.ammo>=2||A.t<-1.4||me.charging===false&&Math.random()<dt)){A.st='peek';A.tx=SD_aiSpot();A.t=SD_rand(R.peek)}}
+  else if(A.st==='peek'){u.duck=false;if(Math.abs(u.x-A.tx)<.12&&A.t<=0){
+      if(u.ammo<=0){A.st='cover';A.t=SD_rand(R.cover)}
+      else if(me.duck&&SD_cover('me',me.x)&&Math.random()<.55&&A.wait<1.6){A.wait+=.45;A.t=.45}
+      else{A.st='wind';A.cg=SD_rand(R.wind);A.wait=0}}
+    else if(me.charging&&me.c>.35&&Math.random()<dt*R.dodge*.9&&SD_cover('op',u.x)){A.st='cover';A.t=MG3_rand(.5,1)}}
+  else if(A.st==='wind'){u.duck=false;u.charging=true;u.c=Math.min(A.cg,u.c+dt/.8);
+    if(u.c>=A.cg){const T=1.1-.5*u.c,px=me.x+me.vx*T*R.lead;let ex=px+SD_gauss()*R.err,ey=1.3+SD_gauss()*R.err*.4;
+      if(me.duck&&SD_cover('me',me.x))ey=MG3_rand(.6,1.1);u.ammo--;SD_throwFrom(u,MG3_cl(ex,-6,6),MG3_cl(ey,.2,3),u.c);A.st='follow';A.t=.38}}
+  else if(A.st==='follow'){if(A.t<=0){if(u.ammo<=0||Math.random()<.42){A.st='cover';A.t=SD_rand(R.cover)}else{A.st='peek';A.tx=SD_aiSpot();A.t=SD_rand(R.peek)}}}
+  if(!u.charging){const sp=(u.duck?.5:1)*R.speed,d=A.tx-u.x;u.vx+=(MG3_cl(d*6,-sp,sp)-u.vx)*Math.min(1,dt*10)}else u.vx*=Math.max(0,1-dt*12);
+  u.x=MG3_cl(u.x+u.vx*dt,-SD_XM,SD_XM);
+  if(u.duck&&u.ammo<SD_AM){u.scoop+=dt;if(u.scoop>=.65){u.scoop=0;u.ammo++;MG3_kick(u.pk,1)}}else u.scoop=0}
+function SD_aiDodge(b){const u=SD.op,A=SD.ai,R=SD.riv;if(Math.abs(b.ex-u.x)>.9||b.ey>2.5||b.ey<-.1)return;if(Math.random()>R.dodge)return;
+  const left=b.T-b.t;if(SD_cover('op',u.x)&&(A.st!=='wind'||Math.random()<.6)){A.st='cover';A.t=left+MG3_rand(.2,.6);u.charging=false;u.c=0;return}
+  let dir=u.x>b.ex?1:-1,tx=b.ex+dir*1.7;if(Math.abs(tx)>SD_XM)tx=b.ex-dir*1.7;A.tx=MG3_cl(tx,-SD_XM,SD_XM);A.st='peek';A.t=SD_rand(R.peek)+left;u.charging=false;u.c=0}
+
+/* ---------- rounds & match ---------- */
+function SD_resetRound(){SD.hp={me:SD_HP,op:SD_HP};SD.wall={me:[4,4,4],op:[4,4,4]};SD.timer=SD_RT;for(const b of SD.balls.slice())SD_free(b);
+  for(const d of SD.decals)if(d.parent)d.parent.remove(d);SD.decals=[];
+  for(const u of[SD.me,SD.op]){u.ammo=SD_AM;u.charging=false;u.c=0;u.duck=false;u.kb=0;u.scoop=0;u.thrT=9;u.vx=0}
+  if(SD.ai){SD.ai.re=[];SD.ai.st='peek';SD.ai.t=SD_rand(SD.riv.peek)+1.2;SD.ai.tx=MG3_rand(-2.5,2.5)}
+  for(const side of['me','op'])SD.walls3[side].forEach((g,j)=>{g.scale.y=.01;g.userData.h=SD_wh(SD_WMAX);MG3_tw(.45,e=>{g.scale.y=Math.max(.01,e)},MG3_E.back);});
+  MG3_meterOff();SD_aimShow(false);SD_hud()}
+function SD_roundStart(){/* authority only (bot mode or online host) */SD.round++;SD.ph='intro';SD_resetRound();SD_roundIntroFx(SD.round);
+  if(SD_on())SD_ev({k:'go',r:SD.round});MG3_after(1.5,()=>{SD.ph='play';SD_hud()})}
+function SD_roundIntroFx(r){const deciding=SD.rw.me===2&&SD.rw.op===2;SD_banner(deciding?'Final round!':'Round '+r,deciding?'Winner takes all':SD.mode==='bot'?`${SD.oppName} · ${SD.riv.lbl}`:'vs '+SD.oppName);MG3_bell(784,.7);
+  MG3_after(1.35,()=>{SD_banner('Snow fight!');MG3_bell(1047,.8);MG3_bell(1568,.4)});if(r===1){SD_line('hi',true);MG3_hint(SD.touch?'Hold on the field to wind up, drag to aim, let go to throw · DUCK to hide & scoop':'Hold mouse/Space to wind up, aim, let go · A/D move · S, Shift or right-click to duck & scoop');SD.hintT=7}
+  SD_camIdle()}
+function SD_roundEnd(w){/* authority */if(SD.ph!=='play')return;SD.ph='rend';if(w!=='d')SD.rw[w]++;if(SD_on())SD_ev({k:'re',w:w==='d'?'d':SD_role(w)});SD_roundEndFx(w);SD_hud();
+  MG3_after(2.9,()=>{if(SD.rw.me>=3||SD.rw.op>=3||SD.round>=7){const w2=SD.rw.me>SD.rw.op?'me':SD.rw.op>SD.rw.me?'op':(SD.hits>SD.taken?'me':SD.taken>SD.hits?'op':'d');if(SD_on())SD_ev({k:'end',w:w2==='d'?'d':SD_role(w2)});SD_matchEnd(w2)}else SD_roundStart()})}
+function SD_roundEndFx(w){SD.ph='rend';const me=SD.me.pk,op=SD.op.pk;for(const u of[SD.me,SD.op]){u.charging=false;u.c=0}MG3_meterOff();SD_aimShow(false);
+  if(w==='me'){SD_banner('Round to you!','❄ '+SD.rw.me+' – '+SD.rw.op+' ❄');MG3_act(me,'hopjoy',1.6);MG3_act(op,'sad',2);if(SD.hp.op<=0)MG3_stars(op,1.8);sfx.sparkle();MG3.score+=30;SD_line('rLose',true)}
+  else if(w==='op'){SD_banner('Round to '+SD.oppName,'❄ '+SD.rw.me+' – '+SD.rw.op+' ❄');MG3_act(op,'cheer',1.6);MG3_act(me,'sad',2);if(SD.hp.me<=0)MG3_stars(me,1.8);sfx.brr();SD_line('rWin',true)}
+  else{SD_banner('Snow draw!','Nobody takes this round');MG3_act(me,'nod',1);MG3_act(op,'nod',1)}
+  MG3_hud();const wp=w==='op'?op.rig.position:me.rig.position;MG3_camTo(MG3_V(wp.x*.6+(w==='op'?2.2:-2.2),3.2,wp.z+(w==='op'?5.2:-4.4)),MG3_V(wp.x,1.3,wp.z),2.2)}
+function SD_matchEnd(w,why){if(SD.ended)return;SD.ended=true;SD.ph='over';MG3.state='over';MG3.ptrDown=false;MG3.keyAct=false;MG3_meterOff();MG3_hint('');SD_aimShow(false);SD_touchUI();
+  if(SD.ui&&SD.ui.cf)SD.ui.cf.hidden=true;SD.cf=false;
+  const me=SD.me.pk,op=SD.op.pk,on=SD.mode==='online',R=SD.riv;let coins,title,icon;
+  if(w==='me'){MG3.score+=Math.round(100*(on?1:R.mult));coins=on?15:R.coins;title=on?'You win the duel!':'Showdown champion!';icon='🏆';MG3_act(me,'dance',2.4);MG3_act(op,'sad',3);MG3_confetti();MG3_coinS();sfx.sparkle();if(!on)SD_say('op',R.mLose,3.5)}
+  else if(w==='op'){coins=on?5:Math.min(20,SD.hits*4);title=`${SD.oppName} wins!`;icon='❄️';MG3_act(op,'dance',2.4);MG3_act(me,'sad',3);sfx.brr();if(!on)SD_say('op',R.mWin,3.5)}
+  else{coins=on?8:10;title='It\'s a draw!';icon='🤝';MG3_act(me,'wave',2);MG3_act(op,'wave',2)}
+  const wp=w==='op'?op.rig.position:me.rig.position;MG3_camTo(MG3_V(wp.x+(w==='op'?2:-2),3.7,wp.z+(w==='op'?5.6:-4.8)),MG3_V(wp.x,1.7,wp.z),1.6);
+  const sc=MG3.score,nb=sc>0&&MG3_setBest('duel',sc);if(coins>0)earn(coins);else save();MG3_hud();MG3_done('duel',sc);if(nb)MG3_s('sparkle',{v:.4});
+  const msg=(why?why+' ':'')+`Rounds ${SD.rw.me}–${SD.rw.op} · ${SD.hits} splat${SD.hits===1?'':'s'} landed, ${SD.taken} taken.`;
+  MG3_after(1.9,()=>{if(!SD_live())return;const btns=on?[{label:'Challenge again',fn:()=>{const p=SD.net&&SD.net.peer;SD_netClose();if(p&&remotes.has(p))SD_challenge(p);else SD_title()}},{label:'Menu',alt:1,fn:()=>{SD_netClose();SD_title()}},{label:'Exit',alt:1,fn:()=>MG3_exit()}]
+      :[{label:'Rematch',fn:MG3_play},{label:'Change rival',alt:1,fn:SD_title},{label:'Exit',alt:1,fn:()=>MG3_exit()}];
+    MG3_card(`<div class="mg3ic">${icon}</div><h2>${esc(title)}</h2><p class="mg3big">${sc} <span style="font-size:.45em">points</span></p>${nb?'<span class="mg3nb">New best!</span>':''}
+      ${coins?`<p class="mg3coins"><span class="coin"></span> +${coins} coins</p>`:''}<p class="mg3msg">${esc(msg)}</p>`,btns)})}
+
+/* ---------- online: messages through presence `sd` ---------- */
+function SD_ev(e){const N=SD.net;if(!N)return;e.i=++N.evn;N.out.push(e);if(N.out.length>10)N.out.splice(0,N.out.length-10);N.sendT=0}
+function SD_tx(force){const N=SD.net;if(!N||!ROOMCAP)return;const me=SD.me;
+  const o={id:N.mid,to:N.peer,h:N.host?1:0,rdy:1,x:me?+me.x.toFixed(2):0,d:me&&me.duck?1:0,c:me&&me.charging?+me.c.toFixed(2):0,am:me?me.ammo:3,ev:N.out};
+  if(N.host)Object.assign(o,{ph:N.started?SD.ph:'wait',r:SD.round,hp:[SD.hp.me,SD.hp.op],rw:[SD.rw.me,SD.rw.op],tl:Math.max(0,Math.ceil(SD.timer)),w:[...SD.wall.me,...SD.wall.op]});
+  const k=JSON.stringify(o),now=performance.now();if(!force&&k===N.lastK&&now-N.lastS<1000)return;N.lastK=k;N.lastS=now;o.sq=++N.seq;ROOMCAP.presence({sd:o}).catch(()=>{})}
+function SD_netUpdate(dt){const N=SD.net;if(!N||N.dead)return;N.sendT-=dt;if(N.sendT<=0){N.sendT=.1;SD_tx(false)}
+  const now=performance.now(),o=remotes.get(N.peer),sd=o&&o.p&&o.p.sd,mine=myPeer(),ok=!!sd&&sd.id===N.mid&&(!mine||!sd.to||sd.to===mine)&&!sd.bye;
+  if(!N.started){if(ok&&(N.host?sd.rdy:(sd.ph&&sd.ph!=='wait'))){N.started=true;N.lastRx=now;N.osq=sd.sq;SD_netGo()}
+    else if(!o&&now-N.t0>4000)SD_netFail(`${N.name} isn't online any more.`);else if(now-N.t0>30000)SD_netFail(`Couldn't reach ${N.name}. Try again in a moment!`);return}
+  const live=MG3.state==='play'&&!SD.ended;
+  if(!ok){if(live)SD_oppLeft(`${N.name} left the duel.`);return}
+  if(sd.sq!==N.osq){N.osq=sd.sq;N.lastRx=now;const u=SD.op;u.netX=-(+sd.x||0);u.duck=!!sd.d;const c=+sd.c||0;u.charging=c>0;u.c=c;u.ammo=+sd.am||0}
+  else if(live&&now-N.lastRx>10000){SD_oppLeft(`Lost the connection to ${N.name}.`);return}
+  if(!N.host&&live){SD.timer=+sd.tl||0;if(Array.isArray(sd.hp)){SD.hp.me=+sd.hp[1];SD.hp.op=+sd.hp[0]}if(Array.isArray(sd.rw)){SD.rw.me=+sd.rw[1];SD.rw.op=+sd.rw[0]}
+    const w=sd.w?(Array.isArray(sd.w)?sd.w:Object.values(sd.w)):null;if(w&&w.length===6)for(let j=0;j<3;j++){SD.wall.me[j]=+w[3+(2-j)];SD.wall.op[j]=+w[2-j]}
+    if(sd.r>SD.round&&sd.ph==='play'){SD.round=sd.r;SD.ph='play'}if(sd.ph==='over'&&!SD.ended&&!N.endQ){N.endQ=1;const hw=SD.rw.me>SD.rw.op?'me':SD.rw.op>SD.rw.me?'op':'d';MG3_after(.6,()=>{if(!SD.ended)SD_matchEnd(hw)})}}
+  const list=sd.ev?(Array.isArray(sd.ev)?sd.ev:Object.values(sd.ev)):[];list.sort((a,b)=>(a&&a.i||0)-(b&&b.i||0));
+  for(const e of list){if(!e||!(e.i>N.evSeen))continue;N.evSeen=e.i;N.lastEv=e.i;try{SD_netEv(e)}catch(x){console.warn('SD ev',x)}}
+  /* smooth the opponent toward their latest reported spot */
+  const u=SD.op;const px=u.x;u.x+=(u.netX-u.x)*Math.min(1,dt*12);u.vx=dt>0?(u.x-px)/dt:0;if(u.thrT<9)u.thrT+=dt}
+function SD_netEv(e){const N=SD.net;if(!N)return;const k=e.k;
+  if(k==='t'){if(SD.ph==='over')return;SD_spawn('op',-(+e.x0||0),+e.y0||2.2,-SD_PZ+SD_HZ,-(+e.ex||0),+e.ey||1.3,SD_FZ,MG3_cl(+e.T||.8,.4,1.4));SD.op.thrT=0;SD.op.charging=false;SD.op.c=0;MG3_kick(SD.op.pk,-2.4);MG3_s('throw',{v:.4,rate:MG3_rand(.95,1.1)},()=>sfx.whoosh());return}
+  if(k==='e'){SD_say('op',SD_EMO[+e.n]||'👋',2.4);return}
+  if(N.host)return;/* everything below comes from the host */
+  if(k==='go'){SD.round=+e.r||SD.round+1;SD.ph='intro';SD_resetRound();SD_roundIntroFx(SD.round);MG3_after(1.5,()=>{if(SD.ph==='intro')SD.ph='play';SD_hud()});return}
+  if(k==='h'){const side=e.v==='g'?'me':'op',x=-(+e.x||0),y=+e.y||1,j=e.j>=0?2-e.j:-1;
+    /* drop the in-flight ball that caused it (the oldest one heading for that side) */
+    const from=side==='me'?'op':'me';const b=SD.balls.find(q=>q.from===from);if(b){SD_puff(b.m.position.x,b.m.position.y,b.m.position.z,5);SD_free(b)}
+    if(e.ty==='b')SD_bodyHit(side,x,y,true);else if(j>=0)SD_wallHit(side,j,x,y,side==='op'?-SD_WZ:SD_WZ,e.ty==='k',true);return}
+  if(k==='re'){const w=e.w==='d'?'d':(e.w==='g'?'me':'op');SD_roundEndFx(w);SD_hud();return}
+  if(k==='end'){const w=e.w==='d'?'d':(e.w==='g'?'me':'op');MG3_after(.3,()=>SD_matchEnd(w));return}}
+function SD_oppLeft(why){const N=SD.net;if(!N||SD.ended)return;N.dead=true;toast(why);SD_matchEnd('me',why)}
+function SD_netGo(){const N=SD.net;MG3_cardOff();SD.mode='online';MG3_play()}
+function SD_netFail(msg){SD_netClose();if(!SD_live())return toast(msg);MG3.state='title';MG3_card(`<div class="mg3ic">📡</div><h2>No duel this time</h2><p class="mg3msg">${esc(msg)}</p>`,[{label:'Back',fn:SD_title},{label:'Exit',alt:1,fn:()=>MG3_exit()}])}
+function SD_netClose(){const N=SD.net;SD.net=null;if(SD.mode==='online')SD.mode='bot';if(N&&ROOMCAP)ROOMCAP.presence({sd:null}).catch(()=>{});if(SD.ui)SD_touchUI()}
+function SD_emote(n){if(!SD_on()||MG3.state!=='play')return;SD_say('me',SD_EMO[n]||'👋',2.2);SD_ev({k:'e',n});MG3_ui()}
+/* challenge / accept through the v52 social events */
+function SD_peerLook(peer){const o=remotes.get(peer),p=o&&o.p||{};const sp=['adelie','gentoo','chinstrap','emperor','rockhopper','king'].includes(p.sp)?p.sp:'adelie';
+  return{name:String(p.n||'Penguin').slice(0,14),sp,hat:typeof p.h==='string'?p.h:'none',scarf:typeof p.sc==='string'?p.sc:'#4a90d9',tint:p.t&&/^#[0-9a-f]{6}$/i.test(p.t)?p.t:undefined}}
+function SD_challenge(peer){if(!ROOMCAP)return toast('Online duels need live multiplayer. Log in and open the shared link!');const o=remotes.get(peer);if(!o)return toast('They just left.');
+  if(SD.net)return toast('Finish your current duel first!');const n=socName(o),mid=(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  const id=socSend(peer,'sdq',{m:mid});if(!id)return toast('Not connected right now.');SD.ask={peer,mid,n,t:Date.now()};
+  if(SD_live()&&MG3.state!=='play'){MG3.state='title';SD.lobby=false;MG3_card(`<div class="mg3ic"><span class="sdSpin">❄️</span></div><h2>Challenge sent!</h2><p class="mg3msg">Waiting for ${esc(n)} to accept…</p>`,[{label:'Cancel',alt:1,fn:()=>{SD_cancelAsk();SD_title()}}])}
+  else{try{socMe('snowball duel? ❄️')}catch(e){}toast(`Challenged ${n} to a Snowball Showdown… waiting for an answer`)}}
+function SD_cancelAsk(){const a=SD.ask;SD.ask=null;if(a)socSend(a.peer,'sdc',{m:a.mid})}
+function SD_go(peer,mid,host){const look=SD_peerLook(peer);SD.ask=null;SD.inv.delete(mid);
+  const N={peer,mid,host,name:look.name,look,evn:0,out:[],seq:0,lastK:'',lastS:0,sendT:0,started:false,t0:performance.now(),lastRx:performance.now(),osq:null,evSeen:0,lastEv:-1,dead:false};
+  if(SD_live()){if(MG3.state==='play')return;SD_netClose();SD.net=N;SD.mode='online';SD_wait()}else{SD.pendingNet=N;MG3_launch('duel',{online:1})}}
+function SD_wait(){const N=SD.net;if(!N)return;MG3.state='title';SD.lobby=false;SD.oppName=N.name;SD_setOpp(N.look);SD_hud();SD_tx(true);
+  MG3_card(`<div class="mg3ic"><span class="sdSpin">❄️</span></div><h2>Snowball Showdown</h2><p class="mg3msg">${N.host?'Waiting for':'Joining'} ${esc(N.name)}…</p><p class="mg3pl">Best of 5 rounds. ${N.host?'You challenged them, so your game keeps score.':'Their game keeps score.'}</p>`,
+    [{label:'Cancel',alt:1,fn:()=>{SD_netClose();SD_title()}}])}
+function SD_invite(peer,mid,n){SD.inv.set(mid,{peer,t:Date.now()});sfx.pop();try{chatLog('',`${n} challenges you to a Snowball Showdown! ❄️`)}catch(e){}
+  const yes=()=>{const iv=SD.inv.get(mid);if(!iv||Date.now()-iv.t>45000){toast('That challenge expired.');return}if(!remotes.has(peer)){toast(`${n} left.`);return}socSend(peer,'sda',{m:mid,ok:1});SD_go(peer,mid,false)},
+    no=()=>{SD.inv.delete(mid);socSend(peer,'sda',{m:mid,ok:0})};
+  if(SD_live()&&MG3.state!=='play'&&!SD.net){MG3.state='title';SD.lobby=false;MG3_card(`<div class="mg3ic">❄️</div><h2>${esc(n)} challenges you!</h2><p class="mg3msg">A best-of-5 Snowball Showdown, live.</p>`,[{label:'Accept',fn:yes},{label:'Not now',alt:1,fn:()=>{no();SD_title()}}]);return}
+  if(SD.net||(MG3.open&&MG3.key==='duel')){socSend(peer,'sda',{m:mid,ok:0,busy:1});return}
+  SOC.queue.push({t:Date.now(),show:()=>{if(!remotes.has(peer)||!SD.inv.has(mid))return;say(n,`${n} challenges you to a Snowball Showdown! ❄️ Best of 5, live.`,[{label:'Accept ❄️',fn:yes},{label:'Not now',fn:no}])}})}
+const SD_socHandle0=socHandle;socHandle=function(peer,o,ev){const k=ev&&ev.k;if(k!=='sdq'&&k!=='sda'&&k!=='sdc')return SD_socHandle0.apply(this,arguments);const x=ev.x||{},n=socName(o);
+  try{if(k==='sdq'&&x.m)SD_invite(peer,String(x.m),n);
+    else if(k==='sda'){const a=SD.ask;if(!a||a.mid!==x.m||a.peer!==peer)return;SD.ask=null;
+      if(x.ok)SD_go(peer,a.mid,true);else{toast(x.busy?`${n} is busy right now`:`${n} said “not now”`);if(SD_live()&&MG3.state==='title'&&!SD.net)SD_title()}}
+    else if(k==='sdc'){SD.inv.delete(x.m);if(SD.net&&SD.net.mid===x.m&&!SD.net.started)SD_netFail(`${n} cancelled the duel.`)}}catch(e){console.warn('SD soc',e)}};
+setInterval(()=>{if(SD.ask&&Date.now()-SD.ask.t>40000){const a=SD.ask;SD.ask=null;toast(`${a.n} didn’t answer the challenge`);if(SD_live()&&MG3.state==='title'&&!SD.net)SD_title()}
+  for(const[m,v]of SD.inv)if(Date.now()-v.t>60000)SD.inv.delete(m)},1000);
+
+/* ---------- title, lobby ---------- */
+function SD_title(){if(!SD_live())return;if(SD.pendingNet){const N=SD.pendingNet;SD.pendingNet=null;SD.net=N;SD.mode='online';return SD_wait()}
+  if(SD.net)SD_netClose();SD.mode='bot';SD.ended=false;MG3.state='title';SD.lobby=false;SD.ph='off';MG3_hint('');MG3_meterOff();SD_aimShow(false);SD_touchUI();
+  SD.diff=MG3_cl(S.sdDiff==null?1:+S.sdDiff,0,2);SD.riv=SD_RIV[SD.diff];SD.oppName=SD.riv.n;if(SD.oppLook!==SD.riv.look)SD_setOpp(SD.riv.look);SD.hp={me:3,op:3};SD.rw={me:0,op:0};SD.timer=SD_RT;SD_hud();SD_camIdle();
+  MG3_extra('');const G=MG3.g;
+  MG3_card(`<div class="mg3ic">❄️</div><h2>Snowball Showdown</h2><p class="mg3pl">Mabel's Backyard · best of 5 rounds</p>
+    <div class="sdDfs">${SD_RIV.map((r,i)=>`<button class="sdDf${i===SD.diff?' on':''}" data-d="${i}">${esc(r.n)}<small>${r.lbl} · ${r.coins} coins</small></button>`).join('')}</div>
+    <div class="mg3how"><b>How to play</b><ul>${G.how.map(h=>`<li>${h}</li>`).join('')}</ul></div><p class="mg3pl">Best: <b>${MG3_bestOf('duel')}</b> points · Esc pauses</p>`,
+    [{label:'Duel '+SD.riv.n,fn:()=>{SD.mode='bot';MG3_play()}},{label:'Play online',alt:1,fn:SD_lobby},{label:'Exit',alt:1,fn:()=>MG3_exit()}]);
+  const card=MG3_q('.mg3card');if(!card)return;card.querySelectorAll('.sdDf').forEach(b=>b.onclick=e=>{e.stopPropagation();MG3_ui();const d=+b.dataset.d;S.sdDiff=d;SD.diff=d;SD.riv=SD_RIV[d];SD.oppName=SD.riv.n;
+    card.querySelectorAll('.sdDf').forEach(x=>x.classList.toggle('on',x===b));const go=card.querySelector('.mg3go');if(go)go.textContent='Duel '+SD.riv.n;SD_setOpp(SD.riv.look);SD_hud();MG3_kick(SD.op.pk,-3);MG3_act(SD.op.pk,'wave',1.2);SD_say('op',SD.riv.hi[0],2)})}
+function SD_lobbyList(){const me=myPeer();const L=[...remotes.entries()].filter(([pe,o])=>o&&o.p&&o.p.n&&pe!==me).map(([pe,o])=>({pe,n:socName(o),here:o.p.r===room,r:o.p.r,busy:!!(o.p.sd&&o.p.sd.id)}));
+  L.sort((a,b)=>(b.here-a.here)||a.n.localeCompare(b.n));return L}
+function SD_lobby(){if(!SD_live())return;MG3.state='title';SD.lobby=true;SD.lobKey='';
+  if(!ROOMCAP){SD.lobby=false;MG3_card(`<div class="mg3ic">📡</div><h2>Play online</h2><p class="mg3msg">Live multiplayer isn't connected in this view. Log in and open the shared link to duel real penguins!</p>`,[{label:'Back',fn:SD_title}]);return}
+  MG3_card(`<div class="mg3ic">🧊</div><h2>Challenge a penguin</h2><p class="mg3pl">Real players online right now. They get an invite to accept.</p><div class="sdList"></div>`,[{label:'Back',alt:1,fn:SD_title}]);SD_lobbyFill()}
+function SD_lobbyFill(){const box=MG3_q('.sdList');if(!box){SD.lobby=false;return}const L=SD_lobbyList(),key=L.map(x=>x.pe+x.here+x.busy).join(',');if(key===SD.lobKey)return;SD.lobKey=key;
+  box.innerHTML=L.length?L.map(x=>`<div class="sdRow"><b>${esc(x.n)}</b><small>${x.busy?'in a duel':x.here?'here':esc((ROOMS[x.r]&&ROOMS[x.r].name)||'online')}</small><button data-p="${esc(x.pe)}"${x.busy?' disabled style="opacity:.5"':''}>Challenge</button></div>`).join('')
+    :'<p class="mg3msg" style="text-align:center">Nobody else is online right now. Ask a friend to open Kelpwick Cove!</p>';
+  box.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();MG3_ui();SD_challenge(b.dataset.p)})}
+
+/* ---------- the MG3 game object ---------- */
+const SD_GAME={key:'duel',name:'Snowball Showdown',icon:'❄️',place:"Mabel's Backyard",unit:'Points',
+  how:['<b>Move</b> with A/D or the arrow keys (◀ ▶ on touch).','<b>Hold</b> the mouse, Space or a finger on the field to wind up, <b>aim</b> at your rival, then <b>let go</b>. More power = a faster snowball that\'s harder to dodge.',
+    '<b>Duck</b> (S, ↓, Shift, right-click or DUCK) behind your snow wall to block throws and <b>scoop</b> new snowballs. You carry 3. Walls crumble when hit!','Splat your rival 3 times to win a round. First to win 3 rounds takes the Showdown!'],
+  build(root){SD.balls=[];SD.decals=[];SD.ended=false;SD.ph='off';SD.touch=false;SD.cf=false;SD.op=null;SD.me=null;SD.oppLook=null;SD.flagsOp=null;SD.mode=SD.pendingNet?'online':'bot';
+    SD.diff=MG3_cl(S.sdDiff==null?1:+S.sdDiff,0,2);SD.riv=SD_RIV[SD.diff];SD.oppName=SD.riv.n;SD_build(root)},
+  start(){SD.ended=false;SD.round=0;SD.rw={me:0,op:0};SD.hits=0;SD.taken=0;SD.t=0;MG3.score=0;SD.hideT=0;SD.talkCd=0;SD.lobby=false;SD.me.x=0;SD.op.x=0;SD.op.netX=0;
+    SD_touchUI();
+    if(SD_on()){SD.ai=null;MG3_extra('Live duel vs '+SD.oppName);if(SD.net.host)SD_roundStart();else{SD.ph='wait';SD_resetRound();SD_banner('Get ready!','vs '+SD.oppName)}}
+    else{SD.mode='bot';SD_aiReset();MG3_extra(SD.riv.n+' · '+SD.riv.lbl);SD_roundStart()}SD_hud()},
+  update(dt){SD_netUpdate(dt);if(SD.lobby){SD.lobT=(SD.lobT||0)-dt;if(SD.lobT<=0){SD.lobT=1.5;SD_lobbyFill()}}
+    if(SD.talkCd>0)SD.talkCd-=dt;if(SD.hintT>0){SD.hintT-=dt;if(SD.hintT<=0)MG3_hint('')}
+    for(const side of['me','op'])SD.walls3[side].forEach((g,j)=>{const h=SD_wh(SD.wall[side][j])/1.3;if(g.userData.jig>0)g.userData.jig=Math.max(0,g.userData.jig-dt);
+      if(g.scale.y>.02)g.scale.y+=(h-g.scale.y)*Math.min(1,dt*8);g.position.x=SD_segC(j)+(g.userData.jig>0?Math.sin(MG3.t*70)*.05*g.userData.jig*4:0)});
+    SD_bubUpd(dt);
+    if(SD.hitstop>0){SD.hitstop-=dt;return}
+    SD.t+=dt;const play=MG3.state==='play';
+    if(play){SD_meUpd(dt);if(SD_on()){}else if(SD.ph==='play')SD_aiUpd(dt);else{SD.op.vx*=.9;SD.op.thrT+=dt;SD.op.duck=false;SD.op.charging=false}
+      if(SD.ph==='play'&&SD_auth()){SD.timer-=dt;if(SD.timer<=0){SD.timer=0;const w=SD.hp.me>SD.hp.op?'me':SD.hp.op>SD.hp.me?'op':'d';SD_roundEnd(w)}}
+      SD_hud()}
+    else{SD.me.vx*=.9;SD.me.thrT+=dt;if(!SD_on())SD.op.thrT+=dt}
+    SD_unitPose(SD.me,dt);SD_unitPose(SD.op,dt);SD_ballsUpd(dt);if(play)SD_aimUpd();
+    if(play&&(SD.ph==='play'||SD.ph==='intro'||SD.ph==='wait')){const x=SD.me.x,ch=SD.me.charging;MG3.goalP.set(x*.5+(ch?2:2.3),ch?4.6:4.9,SD_PZ+(ch?6.4:7));MG3.goalL.set(ch?SD.aimX*.35+x*.15+.3:x*.25+.3,ch?.8:.6,-3.5);MG3.camRate=4;MG3.fovGoal=ch?40:44}},
+  down(p){if(!SD.me)return;if(p&&SD.btn===2){SD.mduck=true;return}if(p){SD.pAim=true;SD_aimFromPtr(p)}else SD.pAim=false;SD_startCharge()},
+  move(p,held){if(!SD.me)return;if(SD.me.charging&&SD.pAim)SD_aimFromPtr(p)},
+  up(p){if(!SD.me)return;if(SD.mduck){SD.mduck=false;return}if(MG3.paused){SD.me.charging=false;SD.me.c=0;MG3_meterOff();SD_aimShow(false);return}if(SD.me.charging){if(p&&SD.pAim)SD_aimFromPtr(p);SD_myThrow()}},
+  onKey(k,on){if(on&&SD_on()&&k>='1'&&k<='4')SD_emote(+k-1)},
+  exit(){SD_netClose();SD.pendingNet=null;SD.lobby=false;SD.ui=null;SD.balls=[];SD.decals=[];SD.pool=[];SD.dots=[];SD.ret=null;SD.walls3=null;SD.fr=[];SD.me=null;SD.op=null;SD.ai=null;SD.flagsOp=null;SD.oppLook=null;
+    SD.tl=SD.tr=SD.td=SD.mduck=false;SD.cf=false;SD.ph='off'}};
+
+/* ---------- framework hooks ---------- */
+MG3_GAMES.duel=SD_GAME;
+MG3_LIST.push(['duel',"Mabel's Backyard",'Best-of-5 snowball duel vs Kit, Nova or Sol, or challenge a real penguin online.']);
+const SD_title0=MG3_title;MG3_title=function(){if(MG3.key==='duel'&&MG3.g===SD_GAME)return SD_title();return SD_title0.apply(this,arguments)};
+/* online duels can't freeze time for the other player: Esc / losing focus asks before forfeiting instead of pausing */
+const SD_pause0=MG3_pause;MG3_pause=function(on){if(MG3.open&&MG3.key==='duel'&&SD_on()&&MG3.state==='play'){const cf=SD.ui&&SD.ui.cf;if(!cf)return;
+    if(on&&busy())return;const show=on&&!SD.cf;SD.cf=show;cf.hidden=!show;MG3.cardMain=null;
+    if(show){cf.innerHTML=`<p>Leave the duel? ${esc(SD.oppName)} wins if you go.</p><div class="mg3row"><button class="mg3go">Keep playing</button><button class="mg3go alt">Leave</button></div>`;
+      const[b1,b2]=cf.querySelectorAll('button');b1.onclick=e=>{e.stopPropagation();MG3_ui();MG3_pause(false)};b2.onclick=e=>{e.stopPropagation();MG3_ui();MG3_exit()}}
+    return}
+  return SD_pause0.apply(this,arguments)};
+/* talk menu of a real penguin: add "Snowball duel" */
+const SD_talk0=talkPlayer;talkPlayer=function(peer){SD.tpPeer=peer;try{return SD_talk0.apply(this,arguments)}finally{SD.tpPeer=null}};
+const SD_say0=say;say=function(name,text,choices){if(SD.tpPeer&&Array.isArray(choices)){const peer=SD.tpPeer;SD.tpPeer=null;const i=choices.findIndex(c=>c&&c.label==='Bye');
+    const opt={label:'Snowball duel ❄️',fn:()=>SD_challenge(peer)};if(i>=0)choices.splice(i,0,opt);else choices.push(opt)}return SD_say0.apply(this,arguments)};
+
+/* ---------- a snow fort in Mabel's Backyard opens the game (2D + 3D) ---------- */
+function SD_fort2D(){const x=777,y=506,t=typeof T==='number'?T:0;ctx.save();ctx.translate(x,y);ctx.scale(1.25,1.25);ctx.translate(-x,-y);ctx.fillStyle='rgba(40,60,100,.16)';ell(x,y+2,74,12);
+  const rows=[[-62,-14,7],[-55,-34,6]];for(const[ox,oy,n]of rows)for(let i=0;i<n;i++){const bx=x+ox+i*18+(oy<-20?4:0),by=y+oy+Math.abs(i-(n-1)/2)*1.5;ctx.fillStyle=i%2?'#f4f8fc':'#e6eff8';rr(bx,by,18,19,4);ctx.fill();ctx.strokeStyle='rgba(18,20,28,.55)';ctx.lineWidth=1.5;ctx.stroke()}
+  ctx.fillStyle='#ffffff';ell(x-40,y-36,14,5);ell(x+30,y-36,16,5);
+  ctx.fillStyle='#6b4a2b';ctx.fillRect(x+52,y-78,4,74);const w=Math.sin(t*3)*4;ctx.fillStyle='#ff6ad5';poly([x+56,y-78,x+84,y-72+w,x+56,y-62]);ctx.strokeStyle=INK;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+56,y-78);ctx.lineTo(x+84,y-72+w);ctx.lineTo(x+56,y-62);ctx.stroke();
+  for(const[a,b]of[[-70,-4],[-60,-4],[-65,-12],[60,-3],[70,-3]]){ctx.fillStyle='#ffffff';circ(x+a,y+b,5.5);ctx.strokeStyle='rgba(18,20,28,.5)';ctx.lineWidth=1;ctx.stroke()}
+  ctx.fillStyle='#ecd6aa';rr(x-34,y-62,58,20,4);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#2a1e14';ctx.font='700 9px Nunito, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('SNOWBALL',x-5,y-56.5);ctx.fillText('SHOWDOWN',x-5,y-47.5);
+  ctx.fillStyle='#6b4a2b';ctx.fillRect(x-7,y-42,4,10);ctx.restore()}
+if(typeof ST2_B3!=='undefined')ST2_B3.sdFort=g=>{for(let r=0;r<2;r++)for(let i=0;i<6-r;i++){const a=-.9+(i+r*.5)*.36,x=Math.sin(a)*1.9,z=-Math.cos(a)*1.9+1.2;const b=box(.62,.48,.5,(i+r)%2?'#f7fbff':'#e6eff8',x,.24+r*.49,z);b.rotation.y=-a;g.add(b)}
+  g.add(cyl(.05,.05,2.2,'#6b4a2b',1.7,1.1,.2));const f=box(.7,.42,.04,'#ff6ad5',2.07,1.95,.2);g.add(f);
+  for(const[x,z,y]of[[-.5,.5,.16],[-.2,.6,.16],[-.35,.55,.42],[.35,.6,.16]])g.add(sph(.17,'#ffffff',x,y,z));
+  const sg=new THREE.Group();sg.position.set(0,0,.9);g.add(sg);sg.add(box(.08,.9,.08,'#6b4a2b',0,.45,0));
+  try{const tex=canvasTex(256,96,c=>{c.fillStyle='#ecd6aa';c.fillRect(0,0,256,96);c.strokeStyle='#6b4a2b';c.lineWidth=8;c.strokeRect(4,4,248,88);c.fillStyle='#2a1e14';c.textAlign='center';c.textBaseline='middle';c.font='400 34px Sniglet, sans-serif';c.fillText('SNOWBALL',128,32);c.fillText('SHOWDOWN',128,66)});
+    sg.add(box(1.2,.45,.05,new THREE.MeshStandardMaterial({map:tex,roughness:.8}),0,1.02,0))}catch(e){}
+  g.scale.setScalar(1.3);g.userData.tick=(o,t)=>{f.rotation.y=Math.sin(t*3)*.25}};
+if(typeof st2Thing==='function')st2Thing('yard',{label:'Snowball Showdown fort',box:[692,404,170,106],at:[690,540],act:()=>MG3_launch('duel'),draw:SD_fort2D},'sdFort',0);
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

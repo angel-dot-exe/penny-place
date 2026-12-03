@@ -10472,6 +10472,33 @@ const _startDateDG=startDate;startDate=function(kind,story){try{const fresh=DGO&
 /* no goodbye timer while a trip to a date is in progress */
 setInterval(()=>{try{if(DGO&&(trans||performance.now()-DGO.t<20000)&&typeof DATE_LINGER!=='undefined'&&DATE_LINGER&&COMP&&DATE_LINGER.name===COMP.name)DATE_LINGER=null}catch(e){}},100);
 
+/* ================= v73: real club tracks in the Glow Hall (Pixabay Content License, see snd/CREDITS.txt) ================= */
+/* 'shuffle' (default) = DJ mix that plays every track in turn; pick a single track from DJ Coral to loop it. */
+const CLUB={list:[['cNight','mClub_nightclub','Night Club'],['cHouse','mClub_housedance','House Dance'],['cEdm','mClub_edm','Neon EDM'],['cDisco','mClub_disco','Disco Lights'],['cClub','mClub_clubhouse','Club House']],i:0,loading:new Set(),last:null};
+const CLUB_KEY={};for(const[k,f,n]of CLUB.list){CLUB_KEY[k]=f;SONGS[k]={...SONGS.shuffle,n}}
+SONGS.shuffle.n='Club Mix';SONGS.kelp.n='Disco Lights';
+function clubLoad(f){if(!AC||BUF[f]||CLUB.loading.has(f))return;CLUB.loading.add(f);fetch('snd/'+f+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(ab=>AC.decodeAudioData(ab,b=>{BUF[f]=b},()=>CLUB.loading.delete(f))).catch(()=>CLUB.loading.delete(f))}
+function clubMixKey(){return CLUB.list[CLUB.i%CLUB.list.length][0]}
+const _curSongCL=curSong;curSong=function(){const k=_curSongCL();if(k==='shuffle')return clubMixKey();if(k==='kelp')return 'cDisco';return k};
+const _realMusicCL=realMusic;realMusic=function(k){const f=CLUB_KEY[k];if(!f)return _realMusicCL(k);
+  clubLoad(f);const mix=(room!=='hall'||!S.track||S.track==='shuffle')&&k===clubMixKey();
+  if(mix)clubLoad(CLUB_KEY[CLUB.list[(CLUB.i+1)%CLUB.list.length][0]]);   /* get the next track ready */
+  if(!BUF[f]){if(RM.key&&RM.key!==f)stopRealMusic();return true}           /* stay quiet for the second it takes to load */
+  if(RM.key!==f){stopRealMusic();const s=AC.createBufferSource();s.buffer=BUF[f];s.loop=!mix;const g=AC.createGain();g.gain.setValueAtTime(.0001,AC.currentTime);g.gain.exponentialRampToValueAtTime(.34,AC.currentTime+1.2);s.connect(g).connect(AC.destination);
+    s.onended=()=>{if(RM.src===s){RM={key:null,src:null,g:null};CLUB.i=(CLUB.i+1)%CLUB.list.length}};   /* mix: next track */
+    s.start();RM={key:f,src:s,g};
+    if(room==='hall'&&CLUB.last!==k){CLUB.last=k;try{toast('♫ Now playing: '+SONGS[k].n)}catch(e){}}}
+  return true};
+/* DJ Coral: pick the mix or a single track */
+dj=function(){const cur=S.track&&CLUB_KEY[S.track]?S.track:'shuffle';
+  say('DJ Coral','Welcome to the Glow Hall! Want the full mix, or one track on repeat?',[
+    {label:(cur==='shuffle'?'▶ ':'')+'DJ mix (all tracks)',fn:()=>{S.track='shuffle';save();CLUB.last=null;toast('DJ mix on ♫');if(!S.music)toast('Turn on music (note button) to hear it')}},
+    ...CLUB.list.map(([k,,n])=>({label:(cur===k?'▶ ':'')+n,fn:()=>{S.track=k;save();CLUB.last=null;if(!S.music)toast('Turn on music (note button) to hear it')}})),
+    {label:'Skip track',fn:()=>{if(S.track&&S.track!=='shuffle'){S.track='shuffle';save()}CLUB.i=(CLUB.i+1)%CLUB.list.length;CLUB.last=null;stopRealMusic()}},
+    {label:'Dance!',fn:()=>{P.dance=8;netSay('♪ ♫')}}])};
+/* the DJ booth's thing in the room calls dj() through a closure in older code; make sure it reaches the new menu */
+try{for(const t of ROOMS.hall.things)if(t.act&&/dj\(\)/.test(t.act.toString()))t.act=()=>dj()}catch(e){}
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

@@ -57,3 +57,10 @@ Music (Pixabay Content License, pixabay.com/music):
   jTown  "Lofi Jazz Trio Sunny Cafe" by alex-morgan (#560051)
   jStudy "Smooth Jazz Study Session" by alex-morgan (#568172)
   jNight "Jazz Rainy Night Music" by alex-morgan (#556239)
+
+Glow Hall club music from Pixabay (https://pixabay.com), Pixabay Content License (royalty-free); trimmed to 3 min max and loudness-normalised:
+  mClub_nightclub   "Night Club" by AtlasAudio (#617593)
+  mClub_housedance  "House Dance" by danyvin (#641390)
+  mClub_edm         "Edm" by AtlasAudio (#606245)
+  mClub_disco       "Disco" by Sub_Clair (#626295)
+  mClub_clubhouse   "Club House" by Aurec (#583399)

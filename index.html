@@ -8724,6 +8724,186 @@ const _openPartnerW=openPartner;openPartner=function(){_openPartnerW.apply(this,
 /* ♥ button while a date is hanging out with you (no partner yet) */
 try{const bl=$('bLove'),old=bl.onclick;bl.onclick=e=>{if(COMP&&typeof DATE_LINGER!=='undefined'&&DATE_LINGER&&!DATE){sfx.pop&&sfx.pop();openCompMenu();return}return old.call(bl,e)}}catch(e){}
 
+/* ================= v64: GX — prettier 3D everywhere: true colours, softer toon shading, light rigs, sky + fog, snow, water, particles, colour grade ================= */
+/* Everything here wraps existing functions (W3 island, V3 cabin, MAT/toonGrad, sky3/ground3/snow3, ppBuild/ppTune). Standard graphics stays cheap. */
+const GX={hi:()=>!(typeof S!=='undefined'&&S.gfx==='std'),uT:{value:0},sky:[],glow:[],water:[],fog0:null,fogLin:null,night:0,tex:{},w3:null,v3:null,frameW:0,frameV:0};
+
+/* 1) Colours: v43 and v61 BOTH converted MAT colours sRGB->linear, so hand-built colours were converted twice (mid tones far too dark,
+      penguins pitch black, walls muddy, whites blown by comparison). Convert exactly once. Model colours (toonOf) keep v61's look,
+      which the user approved for the furniture. */
+const _GX_MAT0=MAT;MAT=function(c,o){const sv=MAT_LIN;MAT_LIN=true;let m;try{m=_GX_MAT0(c,o)}finally{MAT_LIN=sv}
+  try{if(!sv&&!(o&&o.lin)&&m.emissive&&o&&o.emissive!=null)m.emissive.convertSRGBToLinear()}catch(e){}return m};
+
+/* 2) Toon ramp: three soft-edged bands instead of hard 4px steps (light side, gentle mid, cool-ish core shadow). */
+toonGrad=function(){if(TOONG)return TOONG;const W=128,c=document.createElement('canvas');c.width=W;c.height=1;const g=c.getContext('2d'),img=g.createImageData(W,1);
+  const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+  for(let i=0;i<W;i++){const x=i/(W-1);/* x = N.L*0.5+0.5 */let v=.5+.24*ss(.36,.42,x)+.26*ss(.52,.58,x);v=Math.round(v*255);img.data[i*4]=img.data[i*4+1]=img.data[i*4+2]=v;img.data[i*4+3]=255}
+  g.putImageData(img,0,0);TOONG=new THREE.CanvasTexture(c);TOONG.minFilter=TOONG.magFilter=THREE.LinearFilter;TOONG.generateMipmaps=false;return TOONG};
+
+/* ---------- shared textures ---------- */
+function GX_dot(){if(GX.tex.dot)return GX.tex.dot;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.8)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);
+  const t=new THREE.CanvasTexture(c);t.userData={keep:1};return GX.tex.dot=t}
+function GX_cloudTex(){if(GX.tex.cloud)return GX.tex.cloud;const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');
+  const puff=(x,y,r,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(255,255,255,${a})`);gr.addColorStop(.6,`rgba(255,255,255,${a*.7})`);gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)};
+  [[70,78,42,.9],[112,62,50,.95],[160,70,44,.9],[196,84,34,.85],[128,88,52,.7],[48,92,28,.6]].forEach(p=>puff(...p));
+  g.globalCompositeOperation='source-atop';const sh=g.createLinearGradient(0,40,0,128);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(120,140,190,.35)');g.fillStyle=sh;g.fillRect(0,0,256,128);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.userData={keep:1};return GX.tex.cloud=t}
+function GX_snowTex(){if(GX.tex.snow)return GX.tex.snow;const N=512,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');g.fillStyle='#ffffff';g.fillRect(0,0,N,N);
+  let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  /* soft blue-grey hollows and drifts, drawn wrapped so the tile repeats seamlessly */
+  const blob=(x,y,r,col)=>{for(const dx of[-N,0,N])for(const dy of[-N,0,N]){const gr=g.createRadialGradient(x+dx,y+dy,0,x+dx,y+dy,r);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x+dx-r,y+dy-r,r*2,r*2)}};
+  for(let i=0;i<30;i++)blob(rnd()*N,rnd()*N,40+rnd()*90,'rgba(168,184,220,.26)');
+  for(let i=0;i<14;i++)blob(rnd()*N,rnd()*N,30+rnd()*60,'rgba(255,255,255,.9)');
+  g.strokeStyle='rgba(170,186,215,.16)';g.lineWidth=3;for(let i=0;i<22;i++){const x=rnd()*N,y=rnd()*N,w=40+rnd()*90;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w/2,y-6-rnd()*8,x+w,y);g.stroke()}
+  for(let i=0;i<900;i++){g.fillStyle=`rgba(150,170,205,${.05+rnd()*.07})`;g.fillRect(rnd()*N,rnd()*N,2,2)}
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.userData={keep:1};return GX.tex.snow=t}
+
+/* ---------- 3) snow ground: subtle texture + view-dependent glitter (in the material, so it only ever sparkles on snow) ---------- */
+function GX_sparkle(mat){mat.onBeforeCompile=sh=>{sh.uniforms.uGxT=GX.uT;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGxW;').replace('#include <project_vertex>','#include <project_vertex>\nvGxW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGxW;uniform float uGxT;')
+      .replace('#include <fog_fragment>',`{vec2 q=vGxW.xz*9.0;vec2 c=floor(q);float h=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453);vec2 f=fract(q)-.5-(vec2(fract(h*13.1),fract(h*7.7))-.5)*.6;
+        float tw=pow(max(0.0,sin(uGxT*1.6+h*40.0+dot(cameraPosition.xz,vec2(.9,.6)))),24.0);float sp=step(.86,h)*tw*smoothstep(.13,.0,length(f));
+        float dd=length(cameraPosition-vGxW);gl_FragColor.rgb+=vec3(sp*1.3*smoothstep(48.0,14.0,dd));}
+#include <fog_fragment>`)};
+  mat.customProgramCacheKey=()=>'gxsnow';mat.needsUpdate=true}
+function GX_snowify(m,w,d){if(!m||m.userData.gxSnow||!m.material||!m.material.isMeshToonMaterial)return;const t=GX_snowTex().clone();t.needsUpdate=true;t.userData={keep:1};t.repeat.set(w/13,d/13);
+  if(m.material.map&&!(m.material.map.userData&&m.material.map.userData.keep))m.material.map.dispose();m.material.map=t;m.material.color.set('#dde6f2').convertSRGBToLinear();GX_sparkle(m.material);m.userData.gxSnow=1}
+const _GX_ground3=ground3;ground3=function(g,c,w,d,z){const m=_GX_ground3.apply(this,arguments);try{const hsl={};new THREE.Color(c).getHSL(hsl);if(hsl.l>.85)GX_snowify(m,w||60,d||40)}catch(e){}return m};
+/* other big flat snow sheets (scenery backdrops) get the same treatment so overlapping sheets match */
+function GX_snowSheets(g){g.traverse(o=>{if(!o.isMesh||o.userData.gxSnow||!o.geometry||!o.material||!o.material.isMeshToonMaterial||o.material.map)return;const ty=o.geometry.type;if(ty!=='PlaneGeometry'&&ty!=='CircleGeometry')return;
+    if(Math.abs(Math.abs(o.rotation.x)-Math.PI/2)>.01||Math.abs(o.position.y)>.3)return;const gp=o.geometry.parameters,w=(gp.width||gp.radius*2||0)*o.scale.x;if(w<40)return;const hsl={};const c=o.material.color.clone().convertLinearToSRGB();c.getHSL(hsl);if(hsl.l<.8||hsl.s>.5)return;
+    if(o.material.userData&&o.material.userData.shared)return;GX_snowify(o,w,(gp.height||gp.radius*2)*o.scale.y)})}
+
+/* ---------- 4) sky dome: horizon band, night tint; fog matched to the horizon ---------- */
+const _GX_sky3=sky3;sky3=function(g,top,bot){const m=_GX_sky3.apply(this,arguments);try{
+    const mix=(a,b,k)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),k).getHexString();
+    const t=canvasTex(16,256,c=>{const gr=c.createLinearGradient(0,0,0,256);gr.addColorStop(0,top);gr.addColorStop(.22,mix(top,bot,.25));gr.addColorStop(.40,mix(top,bot,.7));gr.addColorStop(.49,bot);gr.addColorStop(1,mix(bot,'#ffffff',.25));c.fillStyle=gr;c.fillRect(0,0,16,256)});
+    if(m.material.map)m.material.map.dispose();m.material.map=t;m.material.needsUpdate=true;m.userData.gxBot=new THREE.Color(bot).convertSRGBToLinear();GX.sky.push(m)}catch(e){}return m};
+function GX_skyExtras(g){/* soft clouds by day, stars + moon at night (outdoor rooms) */
+  const cm=GX_cloudTex();const ext=new THREE.Group();ext.userData.gxExt=1;g.add(ext);const clouds=[];
+  for(let i=0;i<(GX.hi()?8:4);i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:cm,transparent:true,depthWrite:false,fog:false,opacity:.9}));const a=-1.2+i*(2.4/7)+(i%2)*.12,r=118+(i%3)*8;
+    sp.position.set(Math.sin(a)*r,30+((i*37)%22),-Math.cos(a)*r);const s=34+((i*53)%20);sp.scale.set(s,s*.45,1);sp.userData.a=a;sp.userData.r=r;sp.userData.sp=.004+(i%3)*.0015;ext.add(sp);clouds.push(sp)}
+  let stars=null,moon=null;if(GX.hi()){const N=420,p=new Float32Array(N*3);let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+    for(let i=0;i<N;i++){const az=rnd()*Math.PI*2,el=.12+Math.pow(rnd(),.7)*1.3,r=138;p[i*3]=Math.cos(az)*Math.cos(el)*r;p[i*3+1]=Math.sin(el)*r;p[i*3+2]=Math.sin(az)*Math.cos(el)*r}
+    const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(p,3));
+    stars=new THREE.Points(sg,new THREE.PointsMaterial({map:GX_dot(),color:0xfff6dc,size:1.5,sizeAttenuation:true,transparent:true,depthWrite:false,fog:false,opacity:0,blending:THREE.AdditiveBlending}));ext.add(stars);
+    moon=new THREE.Sprite(new THREE.SpriteMaterial({map:GX_dot(),color:0xfff3d6,transparent:true,depthWrite:false,fog:false,opacity:0,blending:THREE.AdditiveBlending}));moon.position.set(-55,62,-105);moon.scale.set(22,22,1);ext.add(moon);
+    const core=new THREE.Sprite(new THREE.SpriteMaterial({color:0xfff8e8,transparent:true,depthWrite:false,fog:false,opacity:0}));core.scale.set(6,6,1);core.position.copy(moon.position).multiplyScalar(.99);core.material.map=GX_dot();ext.add(core);moon.userData.core=core}
+  GX.w3.ext={clouds,stars,moon}}
+
+/* ---------- 5) water (normals only: displacing vertices confuses the ambient-occlusion depth pass): gentle waves, fresnel sky reflection, sun glints, shoreline foam ---------- */
+function GX_waterMat(o){const lin=c=>new THREE.Color(c).convertSRGBToLinear();
+  const u=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uT:{value:0},uDeep:{value:lin(o.deep)},uShal:{value:lin(o.shal)},uSky:{value:lin(o.sky)},uSun:{value:new THREE.Vector3(-.4,.8,.5).normalize()},uSunC:{value:new THREE.Color(1,.95,.85)},uNight:{value:0},uAmp:{value:o.amp},uNrm:{value:o.nrm||.2},uMode:{value:o.mode}}]);
+  return new THREE.ShaderMaterial({uniforms:u,fog:true,
+    vertexShader:`uniform float uT,uAmp;varying vec3 vW;varying vec2 vUv;
+#include <fog_pars_vertex>
+void main(){vUv=uv;vec4 wp=modelMatrix*vec4(position,1.0);float h=sin(wp.x*.33+uT*1.1)*.5+sin(wp.z*.47-uT*.8+wp.x*.12)*.35+sin((wp.x+wp.z)*.9+uT*1.9)*.15;
+ vec3 p=position;p.z+=h*uAmp;wp=modelMatrix*vec4(p,1.0);vW=wp.xyz;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,
+    fragmentShader:`uniform float uT,uNight,uMode,uAmp,uNrm;uniform vec3 uDeep,uShal,uSky,uSun,uSunC;varying vec3 vW;varying vec2 vUv;
+#include <common>
+#include <fog_pars_fragment>
+float wv(vec2 p){return sin(p.x*.33+uT*1.1)*.5+sin(p.y*.47-uT*.8+p.x*.12)*.35+sin((p.x+p.y)*.9+uT*1.9)*.15+sin(p.x*2.3-uT*2.6+p.y*1.7)*.06+sin(p.y*2.9+uT*2.2-p.x*.8)*.05;}
+void main(){vec2 p=vW.xz;float e=.15;float k=uNrm;vec3 n=normalize(vec3(-(wv(p+vec2(e,0.))-wv(p-vec2(e,0.)))/(2.*e)*k,1.0,-(wv(p+vec2(0.,e))-wv(p-vec2(0.,e)))/(2.*e)*k));
+ vec3 v=normalize(cameraPosition-vW);float fr=pow(1.0-max(dot(n,v),0.0),3.0);
+ vec3 nt=mix(vec3(1.0),vec3(.22,.27,.48),uNight);vec3 col=mix(uShal,uDeep,clamp(.35+fr*.4,0.,1.))*nt;col=mix(col,uSky*nt,fr*.75);
+ vec3 r=reflect(-uSun,n);float sp=pow(max(dot(r,v),0.0),90.0);col+=uSunC*sp*(1.2-uNight*.6);
+ float foam=0.0;if(uMode<.5){float d=length(vUv-.5)*2.0;foam=smoothstep(.86,.98,d+sin(atan(vUv.y-.5,vUv.x-.5)*9.+uT*1.3)*.025);}
+ else{float d=1.0-vUv.y;foam=smoothstep(.06,.0,d+sin(vW.x*1.3+uT*1.5)*.012)*.9+smoothstep(.16,.04,d+sin(vW.x*.6-uT)*.03)*.25*(.5+.5*sin(vW.x*3.+uT*2.));}
+ col=mix(col,vec3(.92,.96,1.0)*(1.0-uNight*.55),clamp(foam,0.,1.));
+ gl_FragColor=vec4(col,1.0);
+#include <encodings_fragment>
+#include <fog_fragment>
+}`})}
+function GX_waterize(g){const R=room;g.traverse(o=>{if(!o.isMesh||o.userData.gxWater||!o.geometry)return;const gp=o.geometry.parameters||{},m=o.material;
+    if(R==='boardwalk'&&o.geometry.type==='PlaneGeometry'&&gp.width===200&&gp.height===90){o.material.dispose();o.material=GX_waterMat({deep:'#1d4a6e',shal:'#3f86a8',sky:'#b9d2ea',amp:0,nrm:.3,mode:1});o.receiveShadow=false;o.userData.gxWater=1}
+    else if(R==='pond'&&o.geometry.type==='CircleGeometry'&&m&&m.isMeshStandardMaterial&&Math.abs((m.roughness||0)-.12)<.001){o.geometry.dispose();o.geometry=new THREE.CircleGeometry(1,64);
+      o.material.dispose();o.material=GX_waterMat({deep:'#24597e',shal:'#4f98bd',sky:'#d8e7f4',amp:0,nrm:.2,mode:0});o.userData.gxWater=1}
+    if(o.userData.gxWater){o.userData.fn=(ob,t)=>{ob.material.uniforms.uT.value=t};GX.water.push(o)}})}
+
+/* ---------- 6) island renderer (W3): light rig, fog, night glow, particles ---------- */
+function GX_isOut(){return !!(OUTDOOR[room]||room==='city')}
+const _GX_initW3=initW3;initW3=function(){_GX_initW3.apply(this,arguments);try{const sc=W3.scene;
+    const rim=new THREE.DirectionalLight(0xbfd4ff,.0);rim.position.set(14,9,-16);sc.add(rim);/* cool back/rim light: separates penguins from the snow */
+    const fill=new THREE.DirectionalLight(0xffe6cc,0);fill.position.set(12,6,16);sc.add(fill);
+    W3.sun.shadow.bias=-.0005;if('normalBias' in W3.sun.shadow)W3.sun.shadow.normalBias=.035;Object.assign(W3.sun.shadow.camera,{left:-24,right:24,top:20,bottom:-15,near:2,far:70});W3.sun.shadow.camera.updateProjectionMatrix();
+    GX.w3={rim,fill,ext:null,snow:null,dust:null,sunC:new THREE.Color(),c1:new THREE.Color(),c2:new THREE.Color(),hs:new THREE.Color(),hg:new THREE.Color()}}catch(e){console.warn('GX initW3',e)}};
+const _GX_buildW3=buildW3;buildW3=function(){GX.sky=[];GX.glow=[];GX.water=[];GX.halo=[];_GX_buildW3.apply(this,arguments);try{const g=W3.grp;if(!g||!GX.w3)return;GX.w3.ext=null;
+    const fog=W3.scene.fog;GX.fog0=fog?fog.color.clone():null;GX.fogLin=null;
+    if(GX_isOut()){const sky=GX.sky[0];if(sky&&fog){GX.fogLin=sky.userData.gxBot.clone();fog.color.copy(GX.fogLin)}GX_skyExtras(g)}
+    GX_waterize(g);GX_snowSheets(g);
+    /* street lamps: softer falloff + a warm halo sprite that fades in at night */
+    GX.halo=[];const v=new THREE.Vector3();g.updateMatrixWorld(true);for(const[pl]of W3.lamps){pl.decay=1.3;pl.distance=12;pl.getWorldPosition(v);const h=new THREE.Sprite(new THREE.SpriteMaterial({map:GX_dot(),color:0xffc878,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));h.position.copy(v);h.position.y+=.15;h.scale.set(2.6,2.6,1);g.add(h);GX.halo.push(h)}
+    /* warm emissive bits (windows, lanterns, signs) — they brighten at night outdoors */
+    const lampM=new Set(W3.lamps.map(l=>l[1].material));g.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(!m||Array.isArray(m)||!m.emissive||m.userData.shared||lampM.has(m)||m.userData.gxE!=null)return;
+      if((m.emissiveIntensity||0)<=0||m.emissive.r+m.emissive.g+m.emissive.b<.05)return;const h={};m.emissive.getHSL(h);if(h.h>.03&&h.h<.2){m.userData.gxE=m.emissiveIntensity;GX.glow.push(m)}})}catch(e){console.warn('GX buildW3',e)}};
+function GX_dustMake(scene,N,box,col){const p=new Float32Array(N*3),ph=new Float32Array(N);for(let i=0;i<N;i++){p[i*3]=box[0]+Math.random()*(box[1]-box[0]);p[i*3+1]=box[2]+Math.random()*(box[3]-box[2]);p[i*3+2]=box[4]+Math.random()*(box[5]-box[4]);ph[i]=Math.random()*6.28}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const pt=new THREE.Points(g,new THREE.PointsMaterial({map:GX_dot(),color:col,size:.09,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));
+  pt.userData={keep:1,ph,base:p.slice(),box};pt.frustumCulled=false;scene.add(pt);return pt}
+function GX_dustUpd(pt,t){const a=pt.geometry.attributes.position,b=pt.userData.base,ph=pt.userData.ph,bx=pt.userData.box,H=bx[3]-bx[2];
+  for(let i=0;i<ph.length;i++){const k=ph[i];a.array[i*3]=b[i*3]+Math.sin(t*.21+k)*.6;let y=b[i*3+1]+((t*.08+k)%H);if(y>bx[3])y-=H;a.array[i*3+1]=y;a.array[i*3+2]=b[i*3+2]+Math.cos(t*.17+k*1.3)*.5}a.needsUpdate=true}
+const GX_K={dayHs:'#cfe0ff',dayHg:'#b9b2c8',nightHs:'#3b4c8c',nightHg:'#1a1e36',sunDay:'#fff1dc',sunEve:'#ffb98a',moon:'#9fb6ff',inHs:'#fff0dc',inHg:'#6e5042',nightSky:'#2e3b74',nightFog:'#1d2548'};
+const GX_COL={};for(const k in GX_K)Object.defineProperty(GX_COL,k,{get(){const c=GX_COL['_'+k]||(GX_COL['_'+k]=new THREE.Color(GX_K[k]));return c}});
+function GX_w3Frame(dt){const X=GX.w3;if(!X||!W3.scene)return;const t=performance.now()/1000;GX.uT.value=t;const L=daylight(),n=L.n,out=GX_isOut(),hi=GX.hi();
+  if(out){/* sun + sky light add up to ~1 so white snow shows shading and blue shadows instead of clipping */
+    X.sunC.copy(GX_COL.sunDay).lerp(GX_COL.sunEve,Math.min(1,L.d*.8)).lerp(GX_COL.moon,n);W3.sun.color.copy(X.sunC);W3.sun.intensity=.66-n*.36;
+    W3.hemi.color.copy(GX_COL.dayHs).lerp(GX_COL.nightHs,n);W3.hemi.groundColor.copy(GX_COL.dayHg).lerp(GX_COL.nightHg,n);W3.hemi.intensity=.5-n*.18;
+    X.rim.intensity=.32+n*.12;X.rim.color.set(n>.5?0x8fa8ff:0xcfe0ff);X.fill.intensity=0}
+  else{W3.sun.intensity*=.95;W3.hemi.intensity*=.72;W3.hemi.color.copy(GX_COL.inHs);W3.hemi.groundColor.copy(GX_COL.inHg);W3.sun.color.set(0xffe2bf);X.rim.intensity=.16;X.rim.color.set(0xffd9b0);X.fill.intensity=.12}
+  /* sky dome + fog follow the time of day */
+  for(const s of GX.sky)s.material.color.setRGB(1,1,1).lerp(GX_COL.nightSky,n*.85);
+  const fog=W3.scene.fog;if(fog&&out&&GX.fogLin){fog.color.copy(GX.fogLin).multiply(X.c2.setRGB(1,1,1).lerp(GX_COL.nightSky,n*.85))}
+  else if(fog&&out&&GX.fog0)fog.color.copy(GX.fog0).lerp(GX_COL.nightFog,n);
+  if(GX.halo)for(const h of GX.halo){h.material.opacity=out?n*.75:.35;h.visible=out?n>.05:true}
+  for(const m of GX.glow)m.emissiveIntensity=m.userData.gxE*(out?1+n*1.8:1.15);
+  for(const w of GX.water){const u=w.material.uniforms;u.uNight.value=n;u.uSun.value.copy(W3.sun.position).normalize();u.uSunC.value.copy(W3.sun.color)}
+  const E=X.ext;if(E){for(const c of E.clouds){c.userData.a+=dt*c.userData.sp*.25;const a=c.userData.a;c.position.x=Math.sin(a)*c.userData.r;c.position.z=-Math.cos(a)*c.userData.r;if(a>1.4)c.userData.a=-1.4;
+      c.material.opacity=.85*(1-n*.75);c.material.color.setRGB(1,1,1).lerp(GX_COL.nightSky,n*.8)}
+    if(E.stars){E.stars.material.opacity=Math.max(0,n-.2)*1.1*(.85+.15*Math.sin(t*2.3));E.stars.visible=n>.2;E.moon.material.opacity=n*.55;E.moon.visible=n>.2;E.moon.userData.core.material.opacity=n;E.moon.userData.core.visible=n>.2}}
+  /* falling snow: round soft flakes instead of squares */
+  if(SNOW3&&!SNOW3.userData.gx){SNOW3.userData.gx=1;SNOW3.material.map=GX_dot();SNOW3.material.size=.2;SNOW3.material.opacity=.85;SNOW3.material.alphaTest=.02;SNOW3.material.needsUpdate=true}
+  if(SNOW3)SNOW3.material.color.setRGB(1,1,1).lerp(GX_COL.moon,n*.5);
+  /* indoor dust motes catching the lamp light */
+  if(hi&&!out&&room!=='visit'){if(!X.dust)X.dust=GX_dustMake(W3.scene,110,[-11,11,.4,6.5,-5.5,6],0xffe0b0);X.dust.visible=true;GX_dustUpd(X.dust,t)}else if(X.dust)X.dust.visible=false}
+const _GX_snow3=snow3;snow3=function(dt){_GX_snow3.apply(this,arguments);try{GX_w3Frame(dt||.016)}catch(e){if(!GX.errW){GX.errW=1;console.warn('GX frame',e)}}};
+
+/* ---------- 7) cabin (V3): warm interior, cool window rim light, dust in the light, night mood ---------- */
+const _GX_init3D=init3D;init3D=function(){_GX_init3D.apply(this,arguments);try{const sc=V3.scene;let hemi=null,sun=null;for(const o of sc.children){if(o.isHemisphereLight)hemi=o;else if(o.isDirectionalLight&&!sun)sun=o}
+    const rim=new THREE.DirectionalLight(0xb9ccff,.18);rim.position.set(-8,7,-14);sc.add(rim);
+    if(V3.fire){V3.fire.decay=1.4;V3.fire.distance=17}
+    if(sun){sun.shadow.bias=-.0006;if('normalBias' in sun.shadow)sun.shadow.normalBias=.03}
+    GX.v3={hemi,sun,rim,h0:hemi?hemi.intensity:0,s0:sun?sun.intensity:0,dust:null,hs:new THREE.Color('#fff0dc'),hg:new THREE.Color('#6a4634'),ns:new THREE.Color('#6d78b8'),ng:new THREE.Color('#2a1c1a'),sd:new THREE.Color('#ffe6c4'),sn:new THREE.Color('#a9b8ff')}}catch(e){console.warn('GX init3D',e)}};
+function GX_v3Frame(now){const X=GX.v3;if(!X||!V3.scene)return;const t=now/1000,n=daylight().n;GX.uT.value=t;
+  if(X.hemi){X.hemi.intensity=.52-n*.2;X.hemi.color.copy(X.hs).lerp(X.ns,n*.6);X.hemi.groundColor.copy(X.hg).lerp(X.ng,n*.5)}
+  if(X.sun){X.sun.intensity=.5-n*.28;X.sun.color.copy(X.sd).lerp(X.sn,n)}
+  X.rim.intensity=.2+n*.06;if((GX.frameV=(GX.frameV+1)%60)===1)GX_snowSheets(V3.scene);
+  if(GX.hi()){if(!X.dust)X.dust=GX_dustMake(V3.scene,90,[-11,11,.4,6,-5.5,5.5],0xffe2b8);X.dust.material.opacity=.5-n*.2;GX_dustUpd(X.dust,t)}else if(X.dust)X.dust.visible=false}
+const _GX_anim3=anim3;anim3=function(now){const r=_GX_anim3.apply(this,arguments);try{GX_v3Frame(now)}catch(e){if(!GX.errV){GX.errV=1;console.warn('GX cabin frame',e)}}return r};
+
+/* ---------- 8) colour grade + vignette in the post chain (Glow / Full effects only) ---------- */
+const GX_GRADE={vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:`uniform sampler2D tDiffuse;uniform float uSat,uCon,uVig;uniform vec3 uLift,uGain;varying vec2 vUv;
+void main(){vec4 c=texture2D(tDiffuse,vUv);float mx=max(c.r,max(c.g,c.b));if(mx>.86)c.rgb*=(.86+.14*(1.0-exp(-(mx-.86)/.14)))/mx;/* soft highlight shoulder: no blown snow/tiles */
+ vec3 col=c.rgb*uGain+uLift*(1.0-c.rgb);float l=dot(col,vec3(.2126,.7152,.0722));
+ col=mix(vec3(l),col,uSat*(1.0-smoothstep(.82,1.0,l)*.35));col=(col-.5)*uCon+.5;vec2 d=(vUv-.5)*vec2(1.0,.85);float v=smoothstep(.78,.18,length(d));col*=mix(1.0-uVig,1.0,v);
+ gl_FragColor=vec4(clamp(col,0.0,1.0),c.a);}`};
+const _GX_ppBuild=ppBuild;ppBuild=function(r,scene,cam,mode){_GX_ppBuild.apply(this,arguments);const st=r.__pp;try{if(!st||!st.comp||!THREE.ShaderPass)return;
+    const sh={uniforms:{tDiffuse:{value:null},uSat:{value:1.1},uCon:{value:1.05},uLift:{value:new THREE.Vector3()},uGain:{value:new THREE.Vector3(1,1,1)},uVig:{value:.25}},vertexShader:GX_GRADE.vertexShader,fragmentShader:GX_GRADE.fragmentShader};
+    const p=new THREE.ShaderPass(sh);const i=st.comp.passes.indexOf(st.fxaa);if(i>=0&&st.comp.insertPass)st.comp.insertPass(p,i);else st.comp.addPass(p);st.grade=p}catch(e){console.warn('GX grade',e);st.grade=null}};
+const _GX_ppTune=ppTune;ppTune=function(st,scene){_GX_ppTune.apply(this,arguments);try{const n=daylight().n,cabin=typeof V3!=='undefined'&&scene===V3.scene,out=!cabin&&GX_isOut();
+    if(out&&n>.4){st.bloom.strength=.42;st.bloom.threshold=.72;st.bloom.radius=.45}else if(out){st.bloom.threshold=1.0;st.bloom.strength=.16}/* bright snow must not haze the whole view */
+    const g=st.grade;if(!g)return;const u=g.uniforms;
+    if(cabin){u.uSat.value=1.06;u.uCon.value=1.05;u.uLift.value.set(.018,.01,.03+n*.02);u.uGain.value.set(1.02,1.0,.97-n*.04);u.uVig.value=.26+n*.1}
+    else if(out){u.uSat.value=1.12-n*.12;u.uCon.value=1.06;u.uLift.value.set(.02,.026,.05+n*.03);u.uGain.value.set(1.02-n*.06,1.0-n*.03,.98+n*.04);u.uVig.value=.18+n*.16}
+    else{u.uSat.value=1.08;u.uCon.value=1.05;u.uLift.value.set(.02,.012,.028);u.uGain.value.set(1.03,1.0,.95);u.uVig.value=.28}}catch(e){}};
+
+/* ---------- 9) 3D minigames (MG3): same light budget so snow/ice show shading instead of clipping to white ---------- */
+if(typeof MG3_init==='function'){const _GX_MG3init=MG3_init;MG3_init=function(){const r=_GX_MG3init.apply(this,arguments);try{if(MG3.hemi&&MG3.sun){const s=MG3.hemi.intensity+MG3.sun.intensity,k=Math.min(1,1.12/s);
+      MG3.hemi.intensity*=k*.92;MG3.sun.intensity*=k*1.06;MG3.hemi.color.set(0xd6e4ff);MG3.hemi.groundColor.set(0xb4aec6)}}catch(e){}return r}}
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

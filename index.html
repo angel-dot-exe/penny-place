@@ -9405,6 +9405,98 @@ const DR_FURN3={
 };
 const _DR_furn3D=furn3D;furn3D=function(f){const g=_DR_furn3D(f);try{const fn=f&&DR_FURN3[f.k];if(fn&&FURN[f.k]&&window.THREE){const b=DR_bat();fn(b,f,DR_furnTops(f));if(b.count()){const sub=b.flush(g);sub.name='drFurn';sub.traverse(m=>{if(m.isMesh)m.userData.f=f})}}}catch(e){console.warn('DR furniture props',f&&f.k,e)}return g};
 
+/* ================= P2: polish pass 2 (QA leftovers) ================= */
+/* 1) name tags dodge each other (2D world, 3D island overlay, 3D cabin overlay), like the v38 bubbles */
+const P2_NT=[];
+const _P2_nameTag=nameTag;
+nameTag=function(x,y,n,me){
+  try{n=String(n);ctx.save();ctx.font='800 12px Nunito, system-ui, sans-serif';const w=ctx.measureText(n).width+12;ctx.restore();
+    let ty=y;
+    for(let k=0;k<6;k++){const rx=x-w/2,ry=ty+6;let hit=null;
+      for(let i=0;i<P2_NT.length;i++){const r=P2_NT[i];if(rx<r.x+r.w+2&&rx+w+2>r.x&&ry<r.y+r.h+1&&ry+17>r.y){hit=r;break}}
+      if(!hit)break;ty=hit.y+hit.h+2-6}
+    if(P2_NT.length<64)P2_NT.push({x:x-w/2,y:ty+6,w,h:16});
+    if(ty!==y){ctx.save();ctx.strokeStyle=me?'rgba(224,166,58,.7)':'rgba(18,26,48,.4)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y+8);ctx.lineTo(x,ty+6);ctx.stroke();ctx.restore()}
+    return _P2_nameTag.call(this,x,ty,n,me)}
+  catch(e){return _P2_nameTag.call(this,x,y,n,me)}};
+const _P2_render=render;render=function(){P2_NT.length=0;return _P2_render.apply(this,arguments)};
+const _P2_overlayW3=overlayW3;overlayW3=function(){P2_NT.length=0;return _P2_overlayW3.apply(this,arguments)};
+const _P2_overlayCabin=overlayCabin;overlayCabin=function(){P2_NT.length=0;return _P2_overlayCabin.apply(this,arguments)};
+
+/* 2) pizza: customer stands clear of the pickup ledge; Esc / × mid-shift asks before leaving (and pauses) */
+const _P2_PZ_L3=PZ_L3;PZ_L3=function(port){const L=_P2_PZ_L3.apply(this,arguments);if(!port){L.spot=[-6.0,-1.0,1.7];L.spawn=[-12,-1.0,1.7]}return L};
+function P2_pzInShift(){return !!(PZ&&PZ.step!=='intro'&&PZ.step!=='end')}
+function P2_pzResume(){if(!PZ)return;const d=PZ.p2ask;PZ.p2ask=null;PZ.p2pause=false;PZ.last=performance.now();if(d&&d.parentNode)d.parentNode.removeChild(d)}
+function P2_pzAsk(){if(!PZ||PZ.p2ask)return;PZ.p2pause=true;try{PZ_sfx('click')}catch(e){}
+  const d=document.createElement('div');d.setAttribute('role','dialog');d.setAttribute('aria-label','Leave your shift?');
+  d.style.cssText='position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(30,16,8,.45);touch-action:none';
+  d.innerHTML='<div style="background:#fff7e4;color:#2a1e14;border-radius:18px;box-shadow:0 0 0 4px #6d4428,0 10px 30px rgba(0,0,0,.45);padding:18px 22px 16px;max-width:min(340px,86vw);text-align:center;font:700 15px Nunito,system-ui,sans-serif;animation:p2pop .18s ease-out">'+
+    '<div style="font:400 24px Sniglet,system-ui,sans-serif;margin-bottom:4px">Leave your shift?</div>'+
+    '<div style="opacity:.8;margin-bottom:14px">The oven stays warm while you decide. Leaving now ends this shift.</div>'+
+    '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" data-k="stay" style="min-width:128px;min-height:44px;border:0;border-radius:999px;background:#ffd068;color:#2a1e14;font:800 15px Nunito,system-ui,sans-serif;box-shadow:0 3px 0 #b8862a;cursor:pointer">Keep cooking</button>'+
+    '<button type="button" data-k="go" style="min-width:128px;min-height:44px;border:0;border-radius:999px;background:#f3d6a8;color:#2a1e14;font:800 15px Nunito,system-ui,sans-serif;box-shadow:0 3px 0 #a0744a;cursor:pointer">Leave shift</button></div></div>';
+  if(!document.getElementById('p2css')){const st=document.createElement('style');st.id='p2css';st.textContent='@keyframes p2pop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}';document.head.appendChild(st)}
+  const stop=e=>e.stopPropagation();['pointerdown','pointerup','click'].forEach(n=>d.addEventListener(n,stop));
+  d.querySelector('[data-k=stay]').onclick=e=>{e.stopPropagation();try{PZ_sfx('click')}catch(_){}P2_pzResume()};
+  d.querySelector('[data-k=go]').onclick=e=>{e.stopPropagation();try{PZ_sfx('click')}catch(_){}P2_pzResume();PZ_close()};
+  d.addEventListener('click',e=>{if(e.target===d)P2_pzResume()});
+  PZ.wrap.appendChild(d);PZ.p2ask=d;setTimeout(()=>{try{const b=d.querySelector('[data-k=stay]');b&&b.focus({preventScroll:true})}catch(e){}},30)}
+/* runs before the pizza's own capture listener (registered later, at openPizza) */
+window.addEventListener('keydown',e=>{if(typeof PZ==='undefined'||!PZ||e.key!=='Escape')return;
+  if(PZ.p2ask){e.preventDefault();e.stopImmediatePropagation();P2_pzResume();return}
+  if(P2_pzInShift()){e.preventDefault();e.stopImmediatePropagation();P2_pzAsk()}},true);
+const _P2_PZ_update=PZ_update;PZ_update=function(dt){if(PZ&&PZ.p2pause)return;return _P2_PZ_update.apply(this,arguments)};
+const _P2_openPizza=openPizza;openPizza=function(){const r=_P2_openPizza.apply(this,arguments);
+  try{const b=PZ&&PZ.wrap&&PZ.wrap.querySelector('button[aria-label="Close pizza game"]');if(b){const old=b.onclick;b.onclick=e=>{if(P2_pzInShift()){e.stopPropagation();P2_pzAsk();return}return old&&old.call(b,e)}}}catch(e){}
+  return r};
+
+/* 3) stone skipping: spectators step out of the meter's way; meter label matches the hint pill */
+(function(){const G=MG3_SKIP,b0=G.build,n0=G.newThrow;
+  G.build=function(root){const r=b0.apply(this,arguments);try{const fr=this.fr||[];
+      if(fr[0]){fr[0].rig.position.set(-3.4,.2,5.4)}
+      if(fr[1]){fr[1].rig.position.set(5.6,.2,3.6);fr[1].rig.rotation.y=-(MG3_PI/2+.25)}}catch(e){}return r};
+  G.newThrow=function(){const r=n0.apply(this,arguments);try{const l=MG3_q('.mg3mlab');if(l)l.textContent='ANGLE: press and hold in the green'}catch(e){}return r}})();
+
+/* 4a) Glow Hall & other rb_ rooms: the floor continues toward the camera instead of a pale snow strip */
+const _P2_rb_floor=rb_floor;rb_floor=function(g,draw,rep){const m=_P2_rb_floor.apply(this,arguments);
+  try{let col='#2a2236';const img=m.material&&m.material.map&&m.material.map.image;
+    if(img&&img.getContext){const p=img.getContext('2d').getImageData(2,2,1,1).data;col='#'+[p[0],p[1],p[2]].map(v=>Math.round(v*.8).toString(16).padStart(2,'0')).join('')}
+    const ap=mesh(new THREE.PlaneGeometry(80,34),MAT(col,{roughness:.95}));ap.rotation.x=-Math.PI/2;ap.castShadow=false;ap.receiveShadow=true;
+    ap.position.set(m.position.x,m.position.y-.012,m.position.z+7+17-.05);g.add(ap)}catch(e){console.warn('P2 apron',e)}
+  return m};
+/* 4b) shop signs: shrink the lettering to fit (FROSTBITE FASHIONS was clipped and read as overlapping its neighbour) */
+const _P2_signPlane=signPlane;signPlane=function(text,w,h,fill,stroke,bg){const m=_P2_signPlane.apply(this,arguments);
+  try{const t=m.material.map,c=t.image,g=c.getContext('2d'),H=c.height;let px=Math.floor(H*.62);g.font=`400 ${px}px Sniglet, sans-serif`;
+    const tw=g.measureText(text).width+H*.16,max=512*.92;
+    if(tw>max){px=Math.max(8,Math.floor(px*max/tw));g.clearRect(0,0,512,H);if(bg){g.fillStyle=bg;g.fillRect(0,0,512,H)}
+      g.font=`400 ${px}px Sniglet, sans-serif`;g.textAlign='center';g.textBaseline='alphabetic';g.lineJoin='round';g.lineWidth=px*.26;g.strokeStyle=stroke||'#12141c';
+      const y=H*.5+px*.36;g.strokeText(text,256,y);g.fillStyle=fill;g.fillText(text,256,y);t.needsUpdate=true}}catch(e){}
+  return m};
+/* 4c) crate stacker: a sunset sea instead of near-black navy */
+(function(){const G=MG3_STACK,b0=G.build;
+  G.build=function(root){const r=b0.apply(this,arguments);try{root.traverse(o=>{const p=o.geometry&&o.geometry.parameters;if(o.isMesh&&o.geometry.type==='PlaneGeometry'&&p&&p.width===300&&p.height===300&&o.material&&o.material.color){
+      o.material.color.set('#3a85b8').convertSRGBToLinear();if(o.material.emissive){o.material.emissive.set('#2a5c86').convertSRGBToLinear();o.material.emissiveIntensity=.3}o.material.needsUpdate=true}})}catch(e){}return r}})();
+/* 4d) bell echo: the open bell shells had their ink outline drawn over them (inverted winding) -> grey bells.
+   Flip the outline to the correct side so each bell shows its button colour. */
+(function(){const G=MG3_BELLS,b0=G.build;
+  G.build=function(root){const r=b0.apply(this,arguments);try{for(const b of this.bells||[]){const L=b.piv.children.find(c=>c.isMesh&&c.geometry&&c.geometry.type==='LatheGeometry');if(!L)continue;
+      for(const o of L.children){if(!o.isMesh||!o.material)continue;const mm=o.material.clone();mm.side=THREE.FrontSide;o.material=mm;MG3.mats.set('p2ink'+b.x,mm)}}}catch(e){console.warn('P2 bells',e)}return r}})();
+
+/* 5) cabin window panorama follows the game's real day/night (daylight()) */
+const _P2_lwSky=lwSky;lwSky=function(){const r=_P2_lwSky.apply(this,arguments);try{const L=daylight();r.night=L.n>=.4;r.dusk=!r.night&&(L.n>.06||L.d>.35)}catch(e){}return r};
+const _P2_lwDraw=lwDraw;lwDraw=function(now){const r=_P2_lwDraw.apply(this,arguments);
+  try{const L=daylight(),n=L.n;if(n>.05&&n<.4&&LW.g){const g=LW.g;g.save();g.globalCompositeOperation='multiply';g.fillStyle=`rgba(70,80,150,${(n/.4*.55).toFixed(3)})`;g.fillRect(0,0,LW.W,LW.H);g.restore()}}catch(e){}
+  return r};
+
+/* 7) crate stacker: a drop that would leave a sliver thinner than a crate edge just slides off (counts as a miss) */
+const P2_MINW=.45;
+(function(){const G=MG3_STACK,d0=G.down;
+  G.down=function(){const was=this.ph;const r=d0.apply(this,arguments);
+    try{const G2=this;if(was==='swing'&&G2.ph==='drop'&&!G2.missing&&G2.cur){const x=G2.cur.g.position.x,w=G2.cur.w,t=G2.top;
+        const l=Math.max(x-w/2,t.x-t.w/2),rr=Math.min(x+w/2,t.x+t.w/2);
+        if(rr-l<P2_MINW&&Math.abs(x-t.x)>=.12){G2.missing=true;G2.vx=(x>=t.x?1:-1)*3.5;G2.spin=-Math.sign(G2.vx)*2.5;MG3_after(.12,()=>{MG3_act(G2.pk,'flail',3)});MG3_after(.05,()=>MG3_pop('Too close to the edge!',null,'sm bad'))}}}catch(e){}
+    return r}})();
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

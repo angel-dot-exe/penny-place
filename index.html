@@ -316,11 +316,11 @@ const SPECIES={adelie:'Adélie',gentoo:'Gentoo',chinstrap:'Chinstrap',emperor:'E
 const SCARVES=['#b8344a','#e0a63a','#3f7a5a','#4a90d9','#8a4fbf','#f4f7fb','#e86a3a','#2a3a5e'];
 const HATS={none:{n:'No hat',p:0},beanie:{n:'Kelp beanie',p:20},cap:{n:"Skipper's cap",p:40},top:{n:'Velvet top hat',p:80},prop:{n:'Propeller cap',p:120},agent:{n:'Bureau fedora',p:null},earmuffs:{n:'Cocoa earmuffs',p:null},beret:{n:'Field Agent beret',p:null},crown:{n:'Snowflake crown',p:null},bobble:{n:'Welcome bobble hat',p:null}};
 const OBJ=['Check your Shellphone (top right)','Find the Bureau entrance on Lantern Hill','Ask around town about the stolen reed','Open the locked crate at the end of the pier','Refit the foghorn on Lantern Hill','Report back to Director Marlowe','Mission complete! Skip stones, shop hats, explore'];
-const M2O=['','Meet Director Marlowe at Bureau HQ','Inspect the Cocoa Shack\'s back door','Follow the crow tracks to Glassy Lake','Decode Grackle\'s note (Shellphone)','Get into the clock tower belfry on Lantern Hill','Return the cocoa beans to Mabel','Report back to Director Marlowe'];
+const M2O=['','Meet Director Marlowe at Bureau HQ','Inspect the Cocoa Shack\'s back door','Follow the crow tracks to Glassy Lake','Decode Grackle\'s note (Shellphone)','Get into the clock tower belfry on Lantern Hill','Return the cocoa beans to Gunther','Report back to Director Marlowe'];
 const M3O=['','Meet Director Marlowe at Bureau HQ','Find Grackle\'s 3 radio bugs around town','Tune the signal tracer (Shellphone)','Stop Grackle\'s getaway at the end of the pier','Report back to Director Marlowe'];
 function needsPhone(){return S.stage===0||(S.stage>=6&&S.m2===0)||(S.m2>=8&&S.m3===0)}
 function curObj(){if(S.stage<6)return OBJ[S.stage];if(needsPhone())return 'Check your Shellphone, it\'s buzzing';if(S.m2<8)return M2O[S.m2];if(S.m3<6)return M3O[S.m3];return 'All missions done! Decorate your cabin and play games'}
-const NAPKIN="Note to self, since I keep forgetting: crate code = bells in the clock tower, then boats in the harbour, then mugs on Mabel's shelf. Brilliant. — Prof. G";
+const NAPKIN="Note to self, since I keep forgetting: crate code = bells in the clock tower, then boats in the harbour, then mugs on Gunther's shelf. Brilliant. — Prof. G";
 const ITEMS={
   id:['Bureau trainee ID','Driftwood Bureau, field trainee. Laminated, slightly damp.'],
   napkin:['Scribbled napkin',NAPKIN],
@@ -329,7 +329,7 @@ const ITEMS={
   map:['Torn map','Half a map with a big X drawn on Glassy Lake. Grackle dropped it.'],
   scanner:['Snow scanner','Bureau gadget that shows fresh tracks in the snow.'],
   gnote:['Scrambled note','Grackle\'s note, written in a shifted-letter code. Decode it from your Shellphone.'],
-  beans:['Sack of cocoa beans','Mabel\'s whole shipment. Heavy, and it smells amazing.'],
+  beans:['Sack of cocoa beans','Gunther\'s whole shipment. Heavy, and it smells amazing.'],
   cmedal:['Cocoa Medal','For rescuing Kelpwick Cove\'s cocoa supply.'],
   pin:['Local pin','You finished every starter task. Welcome to Kelpwick Cove!'],
   star:['Field Agent star','Promotion to full Field Agent of the Driftwood Bureau.']
@@ -700,7 +700,7 @@ function useFurn(f){const k=f.k;
   if(k==='plant'){f.g=Math.min(3,(f.g||0)+1);save();return say('You',f.g<3?'You water the fern. It perks right up!':'The fern is thriving. Any bigger and it\'ll need its own cabin.')}
   if(k==='shelf')return startRead(f);if(0)return say('You',`You pull out a book: "${BOOKS[Math.floor(Math.random()*BOOKS.length)]}". You read a few pages by the fire.`);
   if(k==='table'){if(!held){held={k:'cocoa',t:0};return say('You','A warm mug of cocoa, waiting just for you.')}return say('You','You already have a drink in your flipper.')}
-  if(k==='desk')return startWork(f);if(0)return say('You',['You write a little blog post about your day on the island.','Three new messages: Juniper wants to skip stones, Mabel has new marshmallows, and Wren knitted a new hat.','You look up "how many hops is the world record for stone skipping". It\'s a lot.'][Math.floor(Math.random()*3)]);
+  if(k==='desk')return startWork(f);if(0)return say('You',['You write a little blog post about your day on the island.','Three new messages: Juniper wants to skip stones, Gunther has new marshmallows, and Wren knitted a new hat.','You look up "how many hops is the world record for stone skipping". It\'s a lot.'][Math.floor(Math.random()*3)]);
   if(k==='tank'){sfx.bubbles();P.bubble='hi fishies!';P.bt=3;return}
   if(k==='globe'){f.shake=T;sfx.sparkle();return}
   if(k==='ftree')return say('You','The little tree twinkles away. It makes the whole cabin feel like the festival.');
@@ -739,15 +739,15 @@ const ROOMS={
       {label:'Talk to Pike',box:[535,262,55,90],at:[605,365],y:348,draw:()=>{drawPenguin(560,348,sc(348),{sp:'gentoo',hat:'cap',dir:-1,scarf:'#e0a63a'});ctx.strokeStyle='#5e3f22';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(548,318);ctx.lineTo(500,250);ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(500,250);ctx.lineTo(500,290);ctx.stroke()},act:()=>pike()},
       {label:"Wren's Hat Stall",box:[790,330,120,110],at:[845,450],y:405,draw:()=>drawPenguin(850,405,sc(405),{sp:'rockhopper',hat:'beanie',dir:-1,apron:true}),act:()=>wren()},
       {label:'Locked crate',box:[578,210,54,50],at:[605,350],show:()=>S.stage>=3,act:()=>crate()},
-      {label:'Shack windows',box:[40,210,60,50],at:[80,350],act:()=>say('You','Warm light and the smell of cocoa. Mabel runs this place.')}
+      {label:'Shack windows',box:[40,210,60,50],at:[80,350],act:()=>say('You','Warm light and the smell of cocoa. Gunther runs this place.')}
     ]},
   cafe:{name:'Cocoa Shack',walk:[40,920,370,585],draw:drawCafe,
     exits:[{box:[410,565,140,35],at:[480,592],to:'boardwalk',spawn:[135,362],label:'Back to the Boardwalk'}],
     things:[
-      {label:'Talk to Mabel',box:[440,210,80,80],at:[480,382],act:()=>mabel()},
+      {label:'Talk to Gunther',box:[440,210,80,80],at:[480,382],act:()=>mabel()},
       {label:'Scribbled napkin',box:[190,410,64,50],at:[232,480],show:()=>S.stage>=2&&!S.flags.napkin,act:()=>napkin()},
-      {label:"Mabel's mug shelf",box:[600,110,280,60],at:[740,385],act:()=>say('You',"Mabel's mug collection, each one a different colour.")},
-      {label:'Menu',box:[60,50,190,150],at:[160,385],act:()=>say('You','Hot cocoa, 5 coins. Marshmallow cocoa, 8. Coffee, 4. Kelp tea, 4. Mabel takes orders at the counter.')}
+      {label:"Gunther's mug shelf",box:[600,110,280,60],at:[740,385],act:()=>say('You',"Gunther's mug collection, each one a different colour.")},
+      {label:'Menu',box:[60,50,190,150],at:[160,385],act:()=>say('You','Hot cocoa, 5 coins. Marshmallow cocoa, 8. Coffee, 4. Kelp tea, 4. Gunther takes orders at the counter.')}
     ]},
   hill:{name:'Lantern Hill',walk:[30,930,395,585],draw:drawHill,
     exits:[{box:[924,380,36,220],at:[946,480],to:'boardwalk',spawn:[60,470],label:'To the Boardwalk'},{box:[120,330,50,60],at:[145,410],to:'home',spawn:[480,540],label:'Enter my cabin'}],
@@ -782,7 +782,7 @@ ROOMS.pond.things.unshift({label:"Grackle's tent",box:[790,315,125,80],at:[830,4
 const bots=[['Juniper','boardwalk',300,450,'chinstrap','beanie','#4a90d9'],['Fig','boardwalk',680,520,'adelie','cap','#e86a3a'],['Otto','pond',600,470,'rockhopper','prop','#8a4fbf'],['Basil','pond',430,530,'emperor','none','#3f7a5a'],['Clover','cafe',760,520,'gentoo','top','#e0a63a']]
   .map(([name,rm,x,y,sp,hat,scarf])=>({name,room:rm,x,y,tx:x,ty:y,sp,scarf,hat,dir:1,moving:false,wait:Math.random()*3,bubble:'',bt:0,talk:3+Math.random()*8}));
 bots.find(b=>b.name==='Clover').held={k:'coffee',t:0};bots.find(b=>b.name==='Juniper').held={k:'marsh',t:0};
-function botLines(){const L=['anyone up for stone skipping?','mabel added marshmallows to the menu','nice hat!','brr, chilly today','race you to the lake!','wren knits the comfiest beanies','i once got 8 hops. true story'];
+function botLines(){const L=['anyone up for stone skipping?','gunther added marshmallows to the menu','nice hat!','brr, chilly today','race you to the lake!','wren knits the comfiest beanies','i once got 8 hops. true story'];
   if(S.stage<5)L.push('the foghorn has been quiet all week…','has anyone seen a crow with a monocle?','the ferry still can\'t get through the fog');else L.push('the ferry is back!!','did you hear that foghorn?? so loud','who fixed the foghorn? legend');return L}
 function botSay(b,t){b.bubble=t;b.bt=4.5;if(b.room===room)chatLog(b.name,t)}
 
@@ -815,23 +815,23 @@ function pikeTalk(){
   say('Pike','Ferry\'s in, fog\'s lifting. Best sound I\'ve heard all week was that foghorn. Was that you?');
 }
 function mabel(){
-  if(S.m2===6){take('beans');held={k:'marsh',t:0};addLog('Returned the cocoa beans to Mabel.');setM2(7);return say('Mabel','My beans! Oh, {name}, you\'re a treasure. Cocoa\'s back on, and this marshmallow one is on the house.')}
-  if(S.m2>=2&&S.m2<6)return say('Mabel','Oh, {name}, it\'s a disaster. My whole sack of cocoa beans, gone! Black feathers by the back door. Coffee and tea only today, I\'m afraid.',[{label:'Order a drink',fn:drinkMenu},{label:'I\'ll find them'}]);
-  if(S.stage===2){S.flags.mabel=true;addLog('Mabel: the crow scribbled on a napkin at the corner table.');save();
-    return say('Mabel','A crow? Oh, him. Black feathers all over my floor, muttering numbers to himself. He scribbled on a napkin at the corner table and left without paying!')}
+  if(S.m2===6){take('beans');held={k:'marsh',t:0};addLog('Returned the cocoa beans to Gunther.');setM2(7);return say('Gunther','My beans! Oh, {name}, you\'re a treasure. Cocoa\'s back on, and this marshmallow one is on the house.')}
+  if(S.m2>=2&&S.m2<6)return say('Gunther','Oh, {name}, it\'s a disaster. My whole sack of cocoa beans, gone! Black feathers by the back door. Coffee and tea only today, I\'m afraid.',[{label:'Order a drink',fn:drinkMenu},{label:'I\'ll find them'}]);
+  if(S.stage===2){S.flags.mabel=true;addLog('Gunther: the crow scribbled on a napkin at the corner table.');save();
+    return say('Gunther','A crow? Oh, him. Black feathers all over my floor, muttering numbers to himself. He scribbled on a napkin at the corner table and left without paying!')}
   const greet=S.stage>=5?'The ferry brought fresh cocoa beans! What can I get you, {name}?':'Welcome to the Cocoa Shack, {name}! Warm your flippers.';
-  say('Mabel',greet,[{label:'Order a drink',fn:drinkMenu},
-    {label:'Any gossip?',fn:()=>say('Mabel',S.stage<2?'Only that the foghorn went silent. Spooky, with all this fog.':S.stage<5?'Did you catch that crow yet? He owes me three coins.':'They say a trainee fixed the foghorn. Imagine that!')},{label:'Bye'}]);
+  say('Gunther',greet,[{label:'Order a drink',fn:drinkMenu},
+    {label:'Any gossip?',fn:()=>say('Gunther',S.stage<2?'Only that the foghorn went silent. Spooky, with all this fog.':S.stage<5?'Did you catch that crow yet? He owes me three coins.':'They say a trainee fixed the foghorn. Imagine that!')},{label:'Bye'}]);
 }
 const DRINKS={cocoa:{n:'Hot cocoa',p:5,liq:'#7a4a2a',mug:'#b8344a'},marsh:{n:'Marshmallow cocoa',p:8,liq:'#7a4a2a',mug:'#4a90d9',marsh:true},coffee:{n:'Coffee',p:4,liq:'#3a2418',mug:'#f4f7fb'},tea:{n:'Kelp tea',p:4,liq:'#6a8a3a',mug:'#3f7a5a'}};
 let brew=null,held=null;
-function drinkMenu(){say('Mabel','What\'ll it be, love?',[...Object.entries(DRINKS).map(([k,d])=>({label:`${d.n}: ${d.p} coins`,fn:()=>order(k)})),{label:'Never mind'}])}
+function drinkMenu(){say('Gunther','What\'ll it be, love?',[...Object.entries(DRINKS).map(([k,d])=>({label:`${d.n}: ${d.p} coins`,fn:()=>order(k)})),{label:'Never mind'}])}
 function order(k){const d=DRINKS[k];
-  if(brew)return say('Mabel','One at a time, love! Yours is still brewing.');
-  if(held)return say('Mabel','You\'ve still got a drink in your flipper. Finish that one first!');
-  if((k==='cocoa'||k==='marsh')&&S.m2>=2&&S.m2<7)return say('Mabel','Sold out, love. No beans, no cocoa. Coffee or kelp tea?');
-  if(S.coins<d.p)return say('Mabel',`That's ${d.p} coins, love. Try skipping stones at Glassy Lake.`);
-  S.coins-=d.p;updateHUD();save();brew={t:0,k};tutDone('drink');sfx.register();sfx.brew();blip();toast(`Mabel is making your ${d.n.toLowerCase()}…`)}
+  if(brew)return say('Gunther','One at a time, love! Yours is still brewing.');
+  if(held)return say('Gunther','You\'ve still got a drink in your flipper. Finish that one first!');
+  if((k==='cocoa'||k==='marsh')&&S.m2>=2&&S.m2<7)return say('Gunther','Sold out, love. No beans, no cocoa. Coffee or kelp tea?');
+  if(S.coins<d.p)return say('Gunther',`That's ${d.p} coins, love. Try skipping stones at Glassy Lake.`);
+  S.coins-=d.p;updateHUD();save();brew={t:0,k};tutDone('drink');sfx.register();sfx.brew();blip();toast(`Gunther is making your ${d.n.toLowerCase()}…`)}
 function drawMug(x,y,s,dir,h){if(h.food)return drawPlate(x,y,s,dir,h);const D=DRINKS[h.k],sip=h.t%6>4.6;
   const mx=x+dir*s*(sip?20:24),my=y-s*(sip?62:34);
   ctx.save();ctx.translate(mx,my);ctx.scale(s*dir,s);if(sip)ctx.rotate(-.55);
@@ -841,10 +841,10 @@ function drawMug(x,y,s,dir,h){if(h.food)return drawPlate(x,y,s,dir,h);const D=DR
   ctx.restore();
   if(!sip)for(let i=0;i<3;i++){const p=(T*.55+i/3)%1,sx=mx+(i-1)*3*s,sy=my-15*s-p*24*s;ctx.strokeStyle=`rgba(255,255,255,${.7*(1-p)})`;ctx.lineWidth=1.6;
     ctx.beginPath();ctx.moveTo(sx,sy+7*s);ctx.quadraticCurveTo(sx+Math.sin(T*3+i*2)*5*s,sy+3.5*s,sx,sy);ctx.stroke()}}
-function napkin(){S.flags.napkin=true;give('napkin');addLog('Found Grackle\'s napkin. Code = bells in the tower, boats in the harbour, mugs on Mabel\'s shelf.');save();
+function napkin(){S.flags.napkin=true;give('napkin');addLog('Found Grackle\'s napkin. Code = bells in the tower, boats in the harbour, mugs on Gunther\'s shelf.');save();
   say('Napkin',NAPKIN,[{label:'Pocket it',fn:checkClues}])}
 function checkClues(){if(S.stage!==2)return;if(S.flags.napkin&&S.flags.pike)setStage(3);
-  else if(S.flags.napkin)toast('Who saw where the crow went? Try the fisher on the boardwalk.');else if(S.flags.pike)toast('The crow must have written the code down somewhere. Mabel might know.')}
+  else if(S.flags.napkin)toast('Who saw where the crow went? Try the fisher on the boardwalk.');else if(S.flags.pike)toast('The crow must have written the code down somewhere. Gunther might know.')}
 function crate(){if(S.stage>=4)return say('You','Empty, except for a sticky licorice wrapper.');
   openLock({title:'Combination lock',desc:'Three brass wheels, each 0 to 9. A "G" is scratched into the lid.',btn:'Try the lid',code:'245',fail:'The lid won\'t budge. Count again?',
     extra:S.inv.includes('napkin')?'<p class="msg">'+esc(NAPKIN)+'</p>':'<p class="msg">You don\'t know the code yet. Maybe the crow wrote it down somewhere.</p>',
@@ -864,9 +864,9 @@ function marlowe(){
   if(st===1)return seq('Director Marlowe',['Ah. {name}. You found the hatch. Welcome to the Driftwood Bureau. We keep Kelpwick Cove safe, quietly.',
     'Last night someone pried the brass reed out of the Lantern Hill foghorn. The fog is thick and the ferry cannot dock without it.',
     'Our only evidence: black feathers at the scene. That smells like Professor Grackle. Monocle, bad attitude, worse puns.',
-    'Ask around town. Mabel at the Cocoa Shack notices everyone, and Pike sees every boat that comes and goes. Your Shellphone will log what you learn.'],
-    ()=>{give('id');addLog('Director Marlowe: find the stolen reed. Suspect: Professor Grackle. Talk to Mabel and Pike.');setStage(2)},'On it');
-  if(st===2)return say('Director Marlowe','Start with Mabel at the Cocoa Shack and Pike on the boardwalk. Crooks always leave something behind.');
+    'Ask around town. Gunther at the Cocoa Shack notices everyone, and Pike sees every boat that comes and goes. Your Shellphone will log what you learn.'],
+    ()=>{give('id');addLog('Director Marlowe: find the stolen reed. Suspect: Professor Grackle. Talk to Gunther and Pike.');setStage(2)},'On it');
+  if(st===2)return say('Director Marlowe','Start with Gunther at the Cocoa Shack and Pike on the boardwalk. Crooks always leave something behind.');
   if(st===3)return say('Director Marlowe','A locked crate? Count carefully, agent. Grackle is clever, but he\'s also vain. He wrote his code where he thought nobody would look.');
   if(st===4)return say('Director Marlowe','You have the reed. Get it back into that foghorn before the ferry runs out of patience.');
   if(st===5)return seq('Director Marlowe',['The ferry has docked and the island can hear itself again. Outstanding work, Agent {name}.',
@@ -877,9 +877,9 @@ function marlowe(){
 }
 function marlowe2(){const D='Director Marlowe';
   if(S.m2===0)return say(D,'Rest up, Agent {name}. Grackle won\'t stay quiet for long. Keep your Shellphone close.');
-  if(S.m2===1)return seq(D,['The cocoa beans from the ferry are gone. All of them. Mabel is beside herself.','Black feathers by the shack\'s back door. That torn map had an X over Glassy Lake, so I suspect Grackle has a hideout out there.',
+  if(S.m2===1)return seq(D,['The cocoa beans from the ferry are gone. All of them. Gunther is beside himself.','Black feathers by the shack\'s back door. That torn map had an X over Glassy Lake, so I suspect Grackle has a hideout out there.',
     'Take this Snow scanner. It shows fresh tracks. Start at the Cocoa Shack\'s back door.'],()=>{give('scanner');addLog('Director Marlowe: the cocoa beans are stolen. Use the Snow scanner at the Cocoa Shack back door.');setM2(2)},'On it');
-  if(S.m2<7)return say(D,['','','Start at the Cocoa Shack\'s back door, agent.','Follow those tracks. Grackle can\'t fly far carrying a sack of beans.','A coded note? Shift the letters until they make sense. Your Shellphone has a decoder wheel.','The belfry! Grackle always did like a view.','Get those beans back to Mabel before the whole town gets grumpy.'][S.m2]);
+  if(S.m2<7)return say(D,['','','Start at the Cocoa Shack\'s back door, agent.','Follow those tracks. Grackle can\'t fly far carrying a sack of beans.','A coded note? Shift the letters until they make sense. Your Shellphone has a decoder wheel.','The belfry! Grackle always did like a view.','Get those beans back to Gunther before the whole town gets grumpy.'][S.m2]);
   if(S.m2===7)return seq(D,['Cocoa is flowing and morale is restored. Splendid work, Agent {name}.','The Cocoa Medal, a pair of cocoa earmuffs and 200 coins. Wear them with pride.'],
     ()=>{give('cmedal');if(!S.owned.includes('earmuffs'))S.owned.push('earmuffs');earn(200);addLog('Mission 2 complete: The Great Cocoa Caper.');setM2(8);setTimeout(buzz,6000)},'Salute');
   if(S.m3===0)return say(D,'Enjoy your cocoa, agent. Something tells me Grackle is listening in…');
@@ -958,7 +958,7 @@ function openBells(mission){tutDone('game');let seqB=[],idx=0,listen=false;
       $('bStart').hidden=false;$('bStart').textContent='Play again';return}
     idx++;if(idx===seqB.length){listen=false;
       if(mission&&seqB.length>=5){$('bMsg').textContent='The hatch swings open!';coinSfx();setTimeout(()=>{closeModal();give('beans');addLog('Found the cocoa beans in the belfry. Grackle fled again.');setM2(6);
-        seq('Professor Grackle',['CAW! My beans! I was going to corner the cocoa market and charge a hundred coins a cup!','Fine, keep your precious beans. But you haven\'t heard the last of me, Bureau brat!'],null,'Take the beans to Mabel')},900);return}
+        seq('Professor Grackle',['CAW! My beans! I was going to corner the cocoa market and charge a hundred coins a cup!','Fine, keep your precious beans. But you haven\'t heard the last of me, Bureau brat!'],null,'Take the beans to Gunther')},900);return}
       $('bMsg').textContent='Nice!';seqB.push(Math.floor(Math.random()*4));setTimeout(play,700)}}}
 
 /* ---------- crate stacker ---------- */
@@ -1187,7 +1187,7 @@ $('chatf').onsubmit=e=>{e.preventDefault();const t=$('chat').value.trim();if(!t)
   const here=bots.filter(b=>b.room===room);if(!here.length)return;const b=here[Math.floor(Math.random()*here.length)];
   if(/\b(hi|hey|hello|yo|sup)\b/i.test(t))setTimeout(()=>botSay(b,`hey ${S.name}!`),1100);
   else if(/grackle|crow/i.test(t))setTimeout(()=>botSay(b,'shh! not so loud, he might be listening'),1100);
-  else if(/\?$/.test(t))setTimeout(()=>botSay(b,['hmm, no idea','ask mabel, she knows everything','maybe!','try the bureau… wait, forget i said that'][Math.floor(Math.random()*4)]),1300)};
+  else if(/\?$/.test(t))setTimeout(()=>botSay(b,['hmm, no idea','ask gunther, he knows everything','maybe!','try the bureau… wait, forget i said that'][Math.floor(Math.random()*4)]),1300)};
 
 /* ================= v5: music, pets, party, new rooms, multiplayer, cosy overlays ================= */
 const PARTY=(()=>{const m=new Date().getMonth();return m===11||m===0})();
@@ -1821,7 +1821,7 @@ function sfxTick(dt){if(!AC)return;if(!S.snd){if(FIRE){try{FIRE.stop()}catch(e){
   if(S.pet&&PETR.anim&&PETR.anim.type==='eat'){PETR.nomT=(PETR.nomT||0)-dt;if(PETR.nomT<=0){PETR.nomT=.45;sfx.nom()}}}
 
 
-/* ---------- Mabel's backyard ---------- */
+/* ---------- Gunther's backyard ---------- */
 function drawYard(){
   const g=ctx.createLinearGradient(0,0,0,220);g.addColorStop(0,'#3a4a80');g.addColorStop(1,'#c9b8d8');ctx.fillStyle=g;ctx.fillRect(0,0,W,220);
   ctx.fillStyle='#2f4f4a';for(let i=0;i<18;i++){const x=i*58-10,h=70+(i*41%50);poly([x,190,x+28,190-h,x+56,190])}
@@ -1857,15 +1857,15 @@ function buildSnow(){const st=S.snowman||0;
   say('You','Your snow penguin looks very proud.',[{label:'Swap its hat',fn:()=>{S.snowHat=(S.snowHat||0)+1;save();sfx.poof()}},{label:'Knock it down and start again',fn:()=>{S.snowman=0;save();sfx.splat()}},{label:'Leave it'}])}
 function sledRide(){if(P.slide)return;const right=SLED.x<700;P.x=P.tx=SLED.x;P.y=P.ty=SLED.y-6;P.dir=right?1:-1;P.slide={x0:SLED.x,x1:right?880:200,y0:SLED.y-6,y1:right?575:548,t:0,dir:right?1:-1};P.sit={h:12};sfx.sled();P.bubble='wheeee!';P.bt=1.6}
 function yardUpd(dt){if(!P.slide)return;const s=P.slide;s.t+=dt/1.4;const k=Math.min(1,s.t),e=1-(1-k)*(1-k);P.x=P.tx=s.x0+(s.x1-s.x0)*e;P.y=P.ty=s.y0+(s.y1-s.y0)*e;P.sit={h:10};if(k>=1){SLED.x=P.x;SLED.y=P.y+6;P.slide=null;P.sit=null;sfx.poof()}}
-ROOMS.yard={name:"Mabel's Backyard",walk:[30,930,360,585],draw:drawYard,
+ROOMS.yard={name:"Gunther's Backyard",walk:[30,930,360,585],draw:drawYard,
   exits:[{box:[440,240,80,95],at:[480,370],to:'cafe',spawn:[860,420],label:'Back inside the Cocoa Shack'}],
   things:[{label:'Snow penguin',box:[140,350,120,170],at:[270,505],act:()=>buildSnow()},
     {label:'Ride the sled',box:[510,520,110,40],at:[500,555],act:()=>sledRide()},
     {label:'Bird feeder',box:[590,310,60,130],at:[580,450],act:()=>{sfx.chirp();setTimeout(()=>sfx.chirp(),250);say('You','Three little birds share the seeds. The blue one keeps stealing the biggest ones.')}},
-    {label:'Greenhouse',box:[774,186,172,154],at:[800,380],act:()=>say('You','Mabel\'s tiny greenhouse: mint for the cocoa, and one very brave tomato.')}, 
-    {label:'Cocoa crates',box:[700,270,130,92],at:[720,400],act:()=>{if(S.q&&S.q.Bramble==='active'&&!S.flags.brBeans){S.flags.brBeans=1;give('beanbag');save();sfx.done();return say('You','You scoop a little bag of beans for Bramble. Mabel won\'t mind, she has plenty.')}say('You','Crates and crates of cocoa beans, safely back where they belong.')}},
+    {label:'Greenhouse',box:[774,186,172,154],at:[800,380],act:()=>say('You','Gunther\'s tiny greenhouse: mint for the cocoa, and one very brave tomato.')}, 
+    {label:'Cocoa crates',box:[700,270,130,92],at:[720,400],act:()=>{if(S.q&&S.q.Bramble==='active'&&!S.flags.brBeans){S.flags.brBeans=1;give('beanbag');save();sfx.done();return say('You','You scoop a little bag of beans for Bramble. Gunther won\'t mind, she has plenty.')}say('You','Crates and crates of cocoa beans, safely back where they belong.')}},
     {label:'Bins',box:[316,280,100,52],at:[366,380],act:()=>{sfx.thunk();say('You','You peek in the bins. Just eggshells and a very startled gull who waddles off.')}},
-    {label:'Clothesline',box:[26,150,210,60],at:[130,380],act:()=>say('You','Mabel\'s aprons flap in the breeze. One says "World\'s Okayest Barista".')}]};
+    {label:'Clothesline',box:[26,150,210,60],at:[130,380],act:()=>say('You','Gunther\'s aprons flap in the breeze. One says "World\'s Okayest Barista".')}]};
 SPAWN.yard=[480,380];
 bots.push({name:'Pickle',room:'yard',x:350,y:480,tx:350,ty:480,sp:'adelie',scarf:'#5fd0b8',hat:'beanie',dir:1,moving:false,wait:2,bubble:'',bt:0,talk:4});
 
@@ -1998,7 +1998,7 @@ function openSorter(){const BINS=[['red','#e5484d','Lantern Hill'],['blue','#4a9
   modal(`<h2>Snow Sorter</h2><p>Match each letter's stamp to the right mail bag. One coin for every letter sorted correctly. You have 30 seconds!</p>
   <div class="sorter"><div id="sLetter" class="letter"></div><div class="bins">${BINS.map(([k,c,n])=>`<button class="bin" data-b="${k}" style="background:${c}">${n}</button>`).join('')}</div></div>
   <p class="label" id="sStat" style="text-align:center">Press start</p><div class="row" style="justify-content:center"><button class="btn primary" id="sGo">Start sorting</button></div>`);
-  const next=()=>{const b=BINS[Math.floor(Math.random()*3)],names=['Mabel','Pike','Wren','Juniper','Hazel','Nell','Kit','Nova'],n=names[Math.floor(Math.random()*names.length)];cur=b[0];
+  const next=()=>{const b=BINS[Math.floor(Math.random()*3)],names=['Gunther','Pike','Wren','Juniper','Hazel','Nell','Kit','Nova'],n=names[Math.floor(Math.random()*names.length)];cur=b[0];
     $('sLetter').innerHTML=`<span class="stamp" style="background:${b[1]}"></span><b>To: ${n}</b><small>${b[2]}</small>`;$('sLetter').classList.remove('fly');void $('sLetter').offsetWidth;$('sLetter').classList.add('fly')};
   const end=()=>{run=false;clearInterval(tmr);$('sStat').textContent=`Time's up! ${score} letters sorted: +${score} coins`;if(score)earn(score);sfx.done();$('sGo').hidden=false;$('sGo').textContent='Play again'};
   $('sGo').onclick=()=>{score=0;time=30;run=true;$('sGo').hidden=true;next();$('sStat').textContent=`30s · 0 sorted`;tmr=setInterval(()=>{if(!document.body.contains($('sStat'))){clearInterval(tmr);return}time--;$('sStat').textContent=`${time}s · ${score} sorted`;if(time<=0)end()},1000)};
@@ -2029,7 +2029,7 @@ const PLINES={low:['hey you! wanna hang out?','this island is so pretty today','
   mid:['i saved you the last marshmallow','you make every day cozier','holding flippers is my favourite thing','let\'s go skating later?','you\'re my favourite penguin'],
   high:['i\'m so lucky to have you','every day with you is a good day','you, me, cocoa, forever?','my heart does a little waddle when i see you','let\'s never stop going on adventures']};
 const GIFTS=[['cocoa','Hot cocoa',5,6],['flowers','Snowdrop flowers',10,12],['scarf','Hand-knit scarf',20,22],['star','Wish star',35,35]];
-const DATES=[['cocoa','Cocoa date','cafe','Share a hot cocoa at Mabel\'s'],['skate','Skating date','city','Glide around the rink holding flippers'],['dance','Slow dance','hall','A slow dance under the mirror ball'],
+const DATES=[['cocoa','Cocoa date','cafe','Share a hot cocoa at Gunther\'s'],['skate','Skating date','city','Glide around the rink holding flippers'],['dance','Slow dance','hall','A slow dance under the mirror ball'],
   ['stars','Stargazing','hill','Watch for shooting stars on Lantern Hill'],['picnic','Picnic','pond','A snowy picnic by Glassy Lake']];
 function pLine(){const L=S.partner.love<35?PLINES.low:S.partner.love<70?PLINES.mid:PLINES.high;return L[Math.floor(Math.random()*L.length)]}
 function pSay(t){PR.bubble=t;PR.bt=3.5;chatLog(comp()?comp().name:'',t)}
@@ -2119,10 +2119,10 @@ const STORY={
     {kind:'dance',lines:['So… there\'s a slow song at the Glow Hall tonight.','Would you, um, want to dance with me?'],done:'Tonight was perfect. Thank you for dancing with me.'},
     {confess:['Can I tell you something? Every time I skate, I look for you in the crowd.','Would you… want to be together? Like, officially?']}]},
   Bramble:{room:'city',ch:[
-    ['Mind the cider, it\'s hot! I\'m Bramble. I bake the cinnamon buns for Mabel\'s shack.','If you ever smell something amazing, it\'s probably me.'],
+    ['Mind the cider, it\'s hot! I\'m Bramble. I bake the cinnamon buns for Gunther\'s shack.','If you ever smell something amazing, it\'s probably me.'],
     {kind:'picnic',lines:['I packed way too much food for one penguin. Picnic by the lake?'],done:'You ate three buns. I\'m taking that as a compliment.'},
-    {q:'beans',ask:['I\'m inventing a cocoa bun, but I\'m out of beans.','Mabel keeps crates in her backyard. Could you grab me a bag?'],wait:'Still need those beans! Mabel\'s backyard, behind the Cocoa Shack.',done:['Beans! You\'re a hero.','First cocoa bun is yours. Obviously.']},
-    {kind:'cocoa',lines:['I want to try my cocoa bun with someone special.','Cocoa date at Mabel\'s?'],done:'Best taste test of my life.'},
+    {q:'beans',ask:['I\'m inventing a cocoa bun, but I\'m out of beans.','Gunther keeps crates in his backyard. Could you grab me a bag?'],wait:'Still need those beans! Gunther\'s backyard, behind the Cocoa Shack.',done:['Beans! You\'re a hero.','First cocoa bun is yours. Obviously.']},
+    {kind:'cocoa',lines:['I want to try my cocoa bun with someone special.','Cocoa date at Gunther\'s?'],done:'Best taste test of my life.'},
     {confess:['I keep baking extra, hoping you\'ll stop by.','Would you be mine? I\'ll bake you something every single day.']}]},
   Maple:{room:'city',ch:[
     ['Did you know there are 412 stars visible from Lantern Hill? I\'m Maple. I count them.','Some nights I name them after penguins I like.'],
@@ -2277,22 +2277,22 @@ function drawOffice(){ctx.fillStyle='#e9e6df';ctx.fillRect(0,0,W,370);ctx.fillSt
   if(JOB.on&&!JOB.done.phone&&!JOB.picked&&JOB.tasks.includes('phone')&&JOB.rings<3){const s0=Math.sin(T*40)*2.5;ctx.fillStyle='#e5484d';rr(828+s0,356,44,24,4);ctx.fill();inkRect(828+s0,356,44,24,2);boldText('RING!',850,340,14,'#e5484d');ctx.strokeStyle='#e5484d';ctx.lineWidth=2;for(let i=1;i<3;i++){ctx.beginPath();ctx.arc(850,368,24+i*8+Math.sin(T*12)*2,-.9,-.3);ctx.stroke();ctx.beginPath();ctx.arc(850,368,24+i*8+Math.sin(T*12)*2,Math.PI+.3,Math.PI+.9);ctx.stroke()}}
   if(JOB.on&&JOB.meet&&T-JOB.meet<8){ctx.fillStyle='rgba(255,255,255,.0)'}}
 function officeHud(){const el=$('jobPill');if(!el)return;el.hidden=!(JOB.on&&room==='office');if(!el.hidden)el.innerHTML='Shift: '+JOB.tasks.map(t=>(JOB.done[t]?'✓ ':'○ ')+esc(OFFICE_TASKS.find(x=>x[0]===t)[1])).join('<br>')}
-function clockIn(){if(JOB.on)return say('Receptionist Orla','You\'re already on the clock! Check your task list in the corner.');const pool=OFFICE_TASKS.map(t=>t[0]).sort(()=>Math.random()-.5).slice(0,4);JOB={on:true,tasks:pool,done:{},parcel:null,ring:0,meet:null,copy:null};
+function clockIn(){if(JOB.on)return say('Receptionist Pam','You\'re already on the clock! Check your task list in the corner.');const pool=OFFICE_TASKS.map(t=>t[0]).sort(()=>Math.random()-.5).slice(0,4);JOB={on:true,tasks:pool,done:{},parcel:null,ring:0,meet:null,copy:null};
   sfx.click();toast('Clocked in! Finish 4 tasks to complete your shift.');officeHud();JOB.ring=4;JOB.rings=0}
 function jobDone(t){if(!JOB.on||!JOB.tasks.includes(t)||JOB.done[t])return false;JOB.done[t]=1;sfx.done();toast('Task done: '+OFFICE_TASKS.find(x=>x[0]===t)[1]);
-  if(JOB.tasks.every(x=>JOB.done[x])){JOB.on=false;S.shifts=(S.shifts||0)+1;earn(40);setTimeout(()=>seq('Boss Wendell',[`Great shift, ${S.name}. Here\'s your pay: 40 coins.`,S.shifts%5===0?'And… you\'re Employee of the Week! Your photo goes on the wall.':'See you tomorrow. Same waddle time, same waddle place.'],null,'Clock out'),700)}officeHud();return true}
-const OFFICE_FOLK=[['Orla',735,455,'adelie','none','#e5484d'],['Benny',170,440,'gentoo','cap','#4a90d9'],['Quince',430,440,'chinstrap','beanie','#3f7a5a'],['Tamsin',300,530,'rockhopper','flowerc','#ffd068'],['Dex',430,530,'emperor','none','#8a4fbf']];
-bots.push(...OFFICE_FOLK.map(([name,x,y,sp,hat,scarf])=>({name,room:'office',x,y,tx:x,ty:y,sp,scarf,hat,dir:1,moving:false,wait:1e9,bubble:'',bt:0,talk:4+Math.random()*8,office:1,sit:name==='Orla'?null:{h:16}})));
+  if(JOB.tasks.every(x=>JOB.done[x])){JOB.on=false;S.shifts=(S.shifts||0)+1;earn(40);setTimeout(()=>seq('Boss Michael',[`Great shift, ${S.name}. Here\'s your pay: 40 coins.`,S.shifts%5===0?'And… you\'re Employee of the Week! Your photo goes on the wall.':'See you tomorrow. Same waddle time, same waddle place.'],null,'Clock out'),700)}officeHud();return true}
+const OFFICE_FOLK=[['Pam',735,455,'adelie','none','#e5484d'],['Dwight',170,440,'gentoo','cap','#4a90d9'],['Jim',430,440,'chinstrap','beanie','#3f7a5a'],['Angela',300,530,'rockhopper','flowerc','#ffd068'],['Kevin',430,530,'emperor','none','#8a4fbf']];
+bots.push(...OFFICE_FOLK.map(([name,x,y,sp,hat,scarf])=>({name,room:'office',x,y,tx:x,ty:y,sp,scarf,hat,dir:1,moving:false,wait:1e9,bubble:'',bt:0,talk:4+Math.random()*8,office:1,sit:name==='Pam'?null:{h:16}})));
 ROOMS.office={name:'Driftwood Digital',walk:[40,920,380,585],draw:drawOffice,exits:[{box:[0,420,80,180],at:[30,520],to:'city',spawn:[60,470],label:'Exit to City Center'}],
   things:[{label:'Time clock',box:[860,340,70,44],at:[870,450],act:()=>clockIn()},
     {label:'Pick up the phone',box:[818,344,64,44],at:[880,452],show:()=>JOB.on&&JOB.tasks.includes('phone')&&!JOB.done.phone,act:()=>{JOB.picked=true;sfx.click();seq('Caller',['Hello? Is this Driftwood Digital? I\'d like to order… one website. With extra sparkles.'],()=>jobDone('phone'),'"Sparkles, noted!"')}},
     {label:'Copier & printer',box:[250,250,90,110],at:[300,400],act:()=>say('You','The office copier. It also prints.',[{label:'Make copies',fn:()=>window.copyNow()},{label:'Print something',fn:()=>openPrint()},{label:'Leave it'}])},{label:'',box:[0,0,0,0],at:[0,0],show:()=>false,act:window.copyNow=()=>{if(JOB.copy&&T-JOB.copy<3.8)return;JOB.copy=T;sfx.copier();setTimeout(()=>{if(JOB.on&&JOB.tasks.includes('copies'))jobDone('copies');else toast('Copies made. Very crisp.')},3800)}},
-    {label:'Reception parcel',box:[800,380,140,50],at:[870,450],show:()=>JOB.on&&JOB.tasks.includes('mail')&&!JOB.done.mail&&!JOB.parcel,act:()=>{const who=['Benny','Quince','Tamsin','Dex'][Math.floor(Math.random()*4)];JOB.parcel=who;sfx.thunk();say('Receptionist Orla',`Could you take this parcel to ${who}? Thanks, you\'re a star.`)}},
-    {label:'Go into the meeting room',box:[640,170,300,190],at:[790,400],act:()=>go('meeting',SPAWN.meeting||[880,500])},{label:'',box:[0,0,0,0],at:[0,0],show:()=>false,act:()=>{if(!(JOB.on&&JOB.tasks.includes('meeting')&&!JOB.done.meeting))return say('You','The meeting room. The whiteboard says "Q4: MORE SPARKLES".');P.sit={h:0};JOB.meet=T;seq('Boss Wendell',['Morning, team! Quick stand-up.','Benny: website is 90% done. Tamsin: designed a new logo. It\'s a fish. Again.',`${S.name}, anything to share?`],()=>{P.sit=null;jobDone('meeting')},'"All good here!"')}},
+    {label:'Reception parcel',box:[800,380,140,50],at:[870,450],show:()=>JOB.on&&JOB.tasks.includes('mail')&&!JOB.done.mail&&!JOB.parcel,act:()=>{const who=['Dwight','Jim','Angela','Kevin'][Math.floor(Math.random()*4)];JOB.parcel=who;sfx.thunk();say('Receptionist Pam',`Could you take this parcel to ${who}? Thanks, you\'re a star.`)}},
+    {label:'Go into the meeting room',box:[640,170,300,190],at:[790,400],act:()=>go('meeting',SPAWN.meeting||[880,500])},{label:'',box:[0,0,0,0],at:[0,0],show:()=>false,act:()=>{if(!(JOB.on&&JOB.tasks.includes('meeting')&&!JOB.done.meeting))return say('You','The meeting room. The whiteboard says "Q4: MORE SPARKLES".');P.sit={h:0};JOB.meet=T;seq('Boss Michael',['Morning, team! Quick stand-up.','Dwight: website is 90% done. Angela: designed a new logo. It\'s a fish. Again.',`${S.name}, anything to share?`],()=>{P.sit=null;jobDone('meeting')},'"All good here!"')}},
     {label:'Office fern',box:[550,270,40,72],at:[560,400],act:()=>{sfx.bubbles();if(!jobDone('plant'))say('You','The office fern looks happy.')}},
     {label:'Break-room coffee',box:[384,280,52,64],at:[410,400],act:()=>{sfx.brew();if(JOB.on&&JOB.tasks.includes('coffee')&&!JOB.done.coffee)setTimeout(()=>jobDone('coffee'),3000);else setTimeout(()=>{if(!held){held={k:'coffee',t:0,mg:1};sfx.pour()}},3000)}},
     {label:'Vending machine',box:[446,276,68,78],at:[480,400],act:()=>openVend()},
-    {label:"Boss's office",box:[20,170,200,190],at:[140,400],act:()=>say('Boss Wendell',JOB.on?'Back to work, champ! Those tasks won\'t do themselves.':`Ah, ${S.name}! Clock in at reception when you\'re ready. ${S.shifts?`You\'ve worked ${S.shifts} shift${S.shifts>1?'s':''} so far.`:''}`)},
+    {label:"Boss's office",box:[20,170,200,190],at:[140,400],act:()=>say('Boss Michael',JOB.on?'Back to work, champ! Those tasks won\'t do themselves.':`Ah, ${S.name}! Clock in at reception when you\'re ready. ${S.shifts?`You\'ve worked ${S.shifts} shift${S.shifts>1?'s':''} so far.`:''}`)},
     {label:'Your desk',box:[560,500,104,84],at:[530,560],act:()=>startWork(MYDESK)}]};
 const MYDESK={k:'desk',x:612,y:584,o:0};SPAWN.office=[80,480];
 const _talkBotO=talkBot;talkBot=function(b){if(b.office&&JOB.parcel===b.name){JOB.parcel=null;botSay(b,'oh, my parcel! thanks!');jobDone('mail');return}_talkBotO(b)};
@@ -2544,9 +2544,9 @@ function openWhiteboard(){modal(`<h2>Whiteboard</h2><p>Draw anything! It stays o
   $('mBody').onclick=e=>{const b=e.target.closest('[data-c]');if(b){col=b.dataset.c;sfx.click()}};$('wbClr').onclick=()=>{g.clearRect(0,0,944,524);sfx.thunk()};$('wbOk').onclick=()=>{WB=document.createElement('canvas');WB.width=944;WB.height=524;WB.getContext('2d').drawImage(c,0,0);closeModal();sfx.done()}}
 ROOMS.meeting={name:'Meeting Room',walk:[40,920,380,585],draw:drawMeeting,exits:[{box:[830,550,120,40],at:[890,590],to:'office',spawn:[790,420],label:'Back to the office'}],
   things:[{label:'Whiteboard',box:[60,50,480,280],at:[300,400],act:()=>openWhiteboard()},{label:'Window',box:[640,60,280,180],at:[780,400],act:()=>say('You','City Center, all lit up. You can just see the Glow Hall\'s mirror ball.')},
-    ...SEATS.map(([x,y],i)=>({label:'Take a seat',box:[x-26,y-40,52,46],at:[x,y+(i<5?-6:6)],act:()=>{P.x=P.tx=x;P.y=P.ty=y+(i<5?-14:22);P.sit={h:4};sfx.poof();if(JOB.on&&JOB.tasks.includes('meeting')&&!JOB.done.meeting){JOB.meet=T;seq('Boss Wendell',['Morning, team! Quick stand-up.','Benny: website is 90% done. Tamsin: new logo. It\'s a fish. Again.',`${S.name}, anything to share?`],()=>{P.sit=null;jobDone('meeting')},'"All good here!"')}}}))]};
+    ...SEATS.map(([x,y],i)=>({label:'Take a seat',box:[x-26,y-40,52,46],at:[x,y+(i<5?-6:6)],act:()=>{P.x=P.tx=x;P.y=P.ty=y+(i<5?-14:22);P.sit={h:4};sfx.poof();if(JOB.on&&JOB.tasks.includes('meeting')&&!JOB.done.meeting){JOB.meet=T;seq('Boss Michael',['Morning, team! Quick stand-up.','Dwight: website is 90% done. Angela: new logo. It\'s a fish. Again.',`${S.name}, anything to share?`],()=>{P.sit=null;jobDone('meeting')},'"All good here!"')}}}))]};
 SPAWN.meeting=[880,500];
-bots.push(...[['Benny',350,396],['Tamsin',590,532]].map(([n,x,y])=>({name:n+' ','x':x,y,room:'meeting',tx:x,ty:y,sp:n==='Benny'?'gentoo':'rockhopper',scarf:n==='Benny'?'#4a90d9':'#ffd068',hat:n==='Benny'?'cap':'flowerc',dir:1,moving:false,wait:1e9,bubble:'',bt:0,talk:6,sit:{h:4},office:1})));
+bots.push(...[['Dwight',350,396],['Angela',590,532]].map(([n,x,y])=>({name:n+' ','x':x,y,room:'meeting',tx:x,ty:y,sp:n==='Dwight'?'gentoo':'rockhopper',scarf:n==='Dwight'?'#4a90d9':'#ffd068',hat:n==='Dwight'?'cap':'flowerc',dir:1,moving:false,wait:1e9,bubble:'',bt:0,talk:6,sit:{h:4},office:1})));
 
 
 /* ---------- 3D cabin: windows, balcony, zones, scenery ---------- */
@@ -2805,7 +2805,7 @@ ROOM3.cafe=function(g,M){W3.scene.background=new THREE.Color('#2a1a14');W3.scene
   g.add(box(1.6,3.8,.12,'#4a2a1f',11.9,1.9,-3.5));g.add(box(.9,.6,.13,'#ffd68a',11.85,2.9,-3.5,{emissive:'#ffcc66',emissiveIntensity:.5}));const bd=g.children.slice(-2);bd.forEach(m=>m.rotation.y=-Math.PI/2);
   const mat=box(3,.04,1,'#4a6a3a',0,.03,6.6);g.add(mat);const ms=signPlane('EXIT',1.6,.5,'#fff7e4','#12141c','#4a6a3a');ms.rotation.x=-Math.PI/2;ms.position.set(0,.06,6.6);g.add(ms)};
 ROOM3.cafe.pitch=.7;ROOM3.cafe.dist=21;
-/* Mabel's backyard */
+/* Gunther's backyard */
 ROOM3.yard=function(g,M){W3.scene.fog=new THREE.Fog('#d8d0e8',40,110);sky3(g,'#3a4a80','#c9b8d8');ground3(g,'#eef3f8',140,120,-10);for(let i=0;i<16;i++)pine3(g,-24+i*3.2,-16-(i%3)*2,1.3);
   const sh=new THREE.Group();sh.position.set(M.X(480),0,-6.5);g.add(sh);sh.add(box(10.5,5.5,3,'#c8644a',0,2.75,0));sh.add(box(11,.4,3.4,'#5a3326',0,5.7,0));snowCap3(sh,11,3.4,0,6.05,0);
   sh.add(box(1.5,2,.1,'#4a2a1f',0,1,1.53));sh.add(box(.9,.6,.11,'#ffd68a',0,1.6,1.55,{emissive:'#ffcc66',emissiveIntensity:.5}));for(const s of[-1,1])sh.add(box(1.75,1.3,.1,'#ffd68a',s*3.4,3.6,1.53,{emissive:'#ffcc66',emissiveIntensity:.5}));
@@ -2858,7 +2858,7 @@ const _talkBotD=talkBot;talkBot=function(b){if(b.office&&JOB.parcel===b.name)ret
   add('Ask on a coffee date ☕',()=>askOut(b,'cocoa'));add('Ask to the movies 🎬',()=>askOut(b,'movie'))};
 function askOut(b,kind){const r=relOf(b.name),taken=S.partner&&S.partner.from!==b.name&&S.partner.from;const yes=r.f>=20||(S.partner&&S.partner.from===b.name);
   if(!yes)return say(b.name,['Aww, that\'s sweet! Maybe once we know each other a bit better?','Hmm, let\'s hang out more first! Chat with me sometime?'][Math.floor(Math.random()*2)]);
-  say(b.name,kind==='movie'?'A movie? I\'d love that! Meet you at the Starlight Cinema.':'A coffee date? Yes! Mabel\'s cocoa is the best on the island.',[{label:'Let\'s go!',fn:()=>{COMP=compOf(b);const room2=kind==='movie'?'cinema':'cafe';const start=()=>{if(kind==='movie')startMovieDate(b.name);else startDate('cocoa',{name:b.name,casual:true,done:'That was really nice. Thanks for asking me out!'})};if(room===room2)start();else go(room2,SPAWN[room2]||[480,500],start)}}])}
+  say(b.name,kind==='movie'?'A movie? I\'d love that! Meet you at the Starlight Cinema.':'A coffee date? Yes! Gunther\'s cocoa is the best on the island.',[{label:'Let\'s go!',fn:()=>{COMP=compOf(b);const room2=kind==='movie'?'cinema':'cafe';const start=()=>{if(kind==='movie')startMovieDate(b.name);else startDate('cocoa',{name:b.name,casual:true,done:'That was really nice. Thanks for asking me out!'})};if(room===room2)start();else go(room2,SPAWN[room2]||[480,500],start)}}])}
 const _storyDateDone0=storyDateDone;storyDateDone=function(st){if(st.casual){befriend(st.name,12,'loved the date');say(st.name,st.done);sfx.done();return}_storyDateDone0(st)};
 /* ---------- Starlight Cinema ---------- */
 const MOVIES=[['fly','The Penguin Who Wanted to Fly','A little penguin, a lot of kites, and one very big dream.'],['moon','Moon Fish','A fish who jumps so high she touches the moon.'],['roll','Snowball\'s Big Day','A tiny snowball rolls down the mountain and gets bigger, and bigger…']];
@@ -2904,7 +2904,7 @@ const _drawPlateC=drawPlate;drawPlate=function(x,y,s,dir,h){if(h.food!=='popcorn
 
 /* ---------- home dates & cuddles ---------- */
 DATES.push(['dinner','Dinner at home','home','A candlelit dinner at your cabin'],['homecoffee','Coffee at home','home','Coffee and cuddles in your cabin']);
-Object.assign(DLINES,{dinner:['you cooked all this? wow','this soup is amazing','candlelight suits you','let\'s do this every week'],homecoffee:['your coffee is better than Mabel\'s. don\'t tell her','this cabin is so cosy','i could stay here all day','*sip* perfect']});
+Object.assign(DLINES,{dinner:['you cooked all this? wow','this soup is amazing','candlelight suits you','let\'s do this every week'],homecoffee:['your coffee is better than Gunther\'s. don\'t tell her','this cabin is so cosy','i could stay here all day','*sip* perfect']});
 function homeSpot(kind){if(kind!=='dinner'&&kind!=='homecoffee')return null;const t=S.furn.find(f=>(kind==='dinner'?['dtable','table','cafeset']:['cafeset','table','dtable','sofa']).includes(f.k));if(!t)return[[440,520],[520,520]];const d=fdim(t);return[[clamp(t.x-d.w/2-18,50,900),t.y+3],[clamp(t.x+d.w/2+18,60,910),t.y+3]]}
 let CUD=false;
 function startCuddle(){if(!S.partner)return;const sofa=room==='home'&&S.furn.find(f=>f.k==='sofa'||f.k==='chair');CUD=true;sfx.squeak();
@@ -3729,7 +3729,7 @@ function phRender(app){const sc=$('phScreen');let h=phStatus();
   if(app==='home'){h+=`<div class="ph-wall"><div class="ph-clock">${phTime()}</div><div class="ph-date">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</div>
     <div class="ph-widget"><small>Current objective</small><b>${esc(curObj())}</b></div><div class="ph-grid">${PH_APPS.map(([k,n,c,g])=>`<button class="ph-app" data-go="${k}" aria-label="${n}"><i style="background:linear-gradient(145deg,${shade(c,.25)},${c})">${g}</i><span>${n}</span>${k==='msg'&&S.flags.unread?'<em>1</em>':''}</button>`).join('')}</div></div>`}
   else if(app==='msg'){h+=phHeader('Messages')+`<div class="ph-body ph-chat">${(S.log.length?S.log.slice(-25):['No messages yet. Explore the island!']).map(m=>{const i=m.indexOf(':');const who=i>0&&i<28?m.slice(0,i):'Kelpwick Cove';const txt=i>0&&i<28?m.slice(i+1).trim():m;
-      return`<div class="ph-bub"><i style="background:${who.includes('Marlowe')?'#8e9bb0':who.includes('Mabel')?'#a8743f':who.includes('Pike')?'#2a303c':'#4a90d9'}">${esc(who[0]||'K')}</i><div><b>${esc(who)}</b><p>${esc(txt)}</p></div></div>`}).join('')}</div>`}
+      return`<div class="ph-bub"><i style="background:${who.includes('Marlowe')?'#8e9bb0':who.includes('Gunther')?'#a8743f':who.includes('Pike')?'#2a303c':'#4a90d9'}">${esc(who[0]||'K')}</i><div><b>${esc(who)}</b><p>${esc(txt)}</p></div></div>`}).join('')}</div>`}
   else if(app==='mis'){const ms=[['1','The Silent Foghorn',S.stage>=6?'done':S.stage>=1?'active':'new'],['2','The Great Cocoa Caper',S.m2>=8?'done':S.m2>=1?'active':'locked'],['3','Static on the Line',S.m3>=6?'done':S.m3>=1?'active':'locked']];
     h+=phHeader('Missions')+`<div class="ph-body"><div class="ph-card hot"><small>Now</small><b>${esc(curObj())}</b></div>${S.m2===4?'<button class="ph-btn" data-act="dec">Open decoder wheel</button>':''}${S.m3===3?'<button class="ph-btn" data-act="tr">Open signal tracer</button>':''}
       ${ms.map(([n,t,st])=>`<div class="ph-card ${st}"><small>Mission ${n} · ${st==='done'?'Complete ✓':st==='active'?'In progress':st==='new'?'New!':'Locked'}</small><b>${t}</b></div>`).join('')}
@@ -4167,7 +4167,7 @@ const _ST2_setM3=setM3;setM3=function(n){_ST2_setM3(n);if(n===6)setTimeout(buzz,
 const _ST2_openPhone=openPhone;openPhone=function(){let msg=null;
   if(inGame&&S.m3>=6){const st=ST2();
     if(st.m4===0){msg='Director Marlowe: Agent, Professor Grackle has escaped from his cell, and parcels are vanishing all over the island. Come to HQ.';st.m4=1}
-    else if(st.m4>=10&&st.m5===0){msg='Director Marlowe: It is snowing. Indoors. In the Cocoa Shack. Mabel found a snowflake in her cocoa that she definitely did not put there. HQ, please.';st.m5=1}
+    else if(st.m4>=10&&st.m5===0){msg='Director Marlowe: It is snowing. Indoors. In the Cocoa Shack. Gunther found a snowflake in his cocoa that he definitely did not put there. HQ, please.';st.m5=1}
     if(msg){addLog(msg);S.flags.unread=false;save()}}
   _ST2_openPhone();
   if(msg){updateHUD();toast('New objective: '+curObj());setTimeout(()=>{try{if(!$('phone').hidden){phRender('msg');const i=msg.indexOf(':');phBanner(msg.slice(0,i),msg.slice(i+1).trim().slice(0,70))}}catch(e){}},60)}};
@@ -4217,7 +4217,7 @@ function st2Route(){const st=ST2();if(st.m4!==5)return toast('Nothing to plot ri
 function st2Lamp(){const st=ST2(),G='Professor Grackle';
   if(st.m4===6){ST2_s('vflap',{v:.4});return seq(G,['CAW! The Bureau brat! How did you find my— the TAGS. Curse my leaky pockets!','Before you say anything: I did not STEAL these parcels. I was… inspecting them. For quality.'],
       ()=>say(G,'…',[{label:'Why take them, Grackle?',fn:st2G4b},{label:'Inspecting? You\'re sitting on them.',fn:st2G4b}]),'…')}
-  if(st.m4===8)return seq(G,['You came back? Did you forget one? I counted. I\'m very good at counting parcels.','A… parcel? For ME? With my NAME on it?','*rip* …A jar of licorice twists. And a card.','"Dear Professor. Please stop stealing things. Come for cocoa sometime. From Mabel, Pike, Quill, Nova, Bramble and basically everybody."','…I have something in my eye. It\'s dust. Lighthouse dust. Very dusty up here.','Fine. FINE. Tell Marlowe I\'ll turn myself in. But I\'m bringing the licorice.'],
+  if(st.m4===8)return seq(G,['You came back? Did you forget one? I counted. I\'m very good at counting parcels.','A… parcel? For ME? With my NAME on it?','*rip* …A jar of licorice twists. And a card.','"Dear Professor. Please stop stealing things. Come for cocoa sometime. From Gunther, Pike, Quill, Nova, Bramble and basically everybody."','…I have something in my eye. It\'s dust. Lighthouse dust. Very dusty up here.','Fine. FINE. Tell Marlowe I\'ll turn myself in. But I\'m bringing the licorice.'],
       ()=>{take('gparcel');addLog('Delivered the cove\'s parcel to Grackle. He is turning himself in, licorice and all.');ST2_sfx('sparkle');st2M4(9)},'Aww')}
 function st2G4b(){const G='Professor Grackle';seq(G,['…Fine. FINE. Do you know how many parcels I have received in my whole life? Zero. Not one. Not even a postcard.','Every day that sorter whirrs and clunks, sending presents to everyone on this island. I only wanted to know what it felt like. A parcel. With my name on it.','I didn\'t even open them. I just sat on them. Like a very sad egg.'],
   ()=>say(G,'So. What now, agent?',[{label:'That\'s actually really sad.',fn:()=>st2G4c('Don\'t pity me! …Okay. Maybe a little. Take the parcels.')},{label:'They still have to go back.',fn:()=>st2G4c('Yes, yes. Rules, rules. Take them.')},{label:'Want to help me carry them?',fn:()=>st2G4c('Help? Me? I… no. I\'ll stay up here and polish my monocle. You go.')}]),'…')}
@@ -4237,7 +4237,7 @@ function st2Sort(){const st=ST2();if(st.m4!==7)return;let selP=null,left=ST2_PAR
       $('st2Sm').textContent=left?`${left} parcels to go`:'All sorted!';if(!left){done=true;coinSfx();setTimeout(()=>{closeModal();st2SortDone()},900)}}
     else{ST2_tone(150,.18,{type:'square',v:.04});w.classList.remove('st2-shake');void w.offsetWidth;w.classList.add('st2-shake');$('st2Sm').textContent=`Hmm, ${w.dataset.w} wouldn't need that.`}}}
 function st2SortDone(){take('parcels');give('gparcel');addLog('Quill: every parcel is sorted. One more, from the whole cove, is addressed to Professor Grackle.');st2M4(8);
-  seq('Quill',['Every parcel back where it belongs! You\'re a natural sorter, agent.','Hm? There\'s one left. No stamp, very wobbly handwriting… "To Professor Grackle, the Lighthouse Lamp Room. From: everyone at Kelpwick Cove."','Word gets around. Mabel heard about the parcels and started a collection. Would you deliver it?'],null,'Deliver it')}
+  seq('Quill',['Every parcel back where it belongs! You\'re a natural sorter, agent.','Hm? There\'s one left. No stamp, very wobbly handwriting… "To Professor Grackle, the Lighthouse Lamp Room. From: everyone at Kelpwick Cove."','Word gets around. Gunther heard about the parcels and started a collection. Would you deliver it?'],null,'Deliver it')}
 
 /* ================= Mission 5: Snow Day Forever ================= */
 const ST2_SAMPLES={s1:['cafe','the Cocoa Shack','Snowfall',5],s2:['hall','the Glow Hall','Blizzard',4],s3:['arcade','the Pebble Arcade','Frost',3]};
@@ -4290,7 +4290,7 @@ function st2Dig(){const st=ST2();if(st.m5!==6)return;
     for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;p.vy+=420*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.t>.8){parts.splice(i,1);continue}g.fillStyle=`rgba(255,255,255,${1-p.t/.8})`;g.beginPath();g.arc(p.x,p.y,4,0,7);g.fill()}
     requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 function st2DigDone(){const G='Professor Grackle';seq(G,['Ptoo! Snow in my beak, snow in my monocle, snow in places a crow should never have snow.','You… came to dig me out? After everything?'],
-  ()=>say(G,'Why?',[{label:'Nobody gets left in a snowdrift.',fn:()=>st2G5b(1)},{label:'You owe Mabel a LOT of mopping.',fn:()=>st2G5b(0)}]),'…')}
+  ()=>say(G,'Why?',[{label:'Nobody gets left in a snowdrift.',fn:()=>st2G5b(1)},{label:'You owe Gunther a LOT of mopping.',fn:()=>st2G5b(0)}]),'…')}
 function st2G5b(kind){const G='Professor Grackle';seq(G,[kind?'…Hmph. That is annoyingly kind of you.':'Ha! Fair. I\'ll bring my own mop.','Look at all this snow out here, though. Outdoors. Where snow belongs. It\'s perfect for sculpting…','Would you… perhaps… help me build the ice crow? A small one. Medium. Fine, large.'],
   ()=>{ST2_sfx('sparkle');say(G,'*You pat, scoop and sculpt together.* MAGNIFICENT. It looks just like me. Handsome. Misunderstood. Slightly lopsided.',[{label:'Report to Marlowe',fn:()=>{addLog('Dug Grackle out of a snowdrift and built an ice crow together at Glassy Lake.');st2M5(7)}}])},'Let\'s build it!')}
 st2Thing('pond',{label:'Snowdrift with a beak',box:[560,400,130,80],at:[540,510],show:()=>ST2().m5===6,act:()=>say('You','A big snowdrift. A beak and a monocle are poking out of it, and it is grumbling.',[{label:'Dig him out!',fn:st2Dig},{label:'Not yet'}]),draw:()=>st2Drift(620,480)},'drift');
@@ -4318,23 +4318,23 @@ const ST2_ARCS={
     confess:['Hey, um… can I say something?','Building the boat with you was the best part. Not the boat. You.','Would you want to be together? Like, officially?'],ch:[
     {lines:['Whoa, careful! You nearly stepped on my blueprints. I\'m Otto.','I\'m designing an ice boat. A sail, two runners and WHOOSH, across Glassy Lake faster than anyone ever!'],ask:'What do you think?',
       opts:[['That sounds amazing!','Right?! Finally someone gets it.',6],['Can I help build it?','You\'d do that? Okay, you\'re officially my first crew member!',9],['Isn\'t that a bit dangerous?','That\'s why I\'ll wear goggles. Safety first, speed second. Okay, speed a close second.',4]]},
-    {ask:['Crew member! I need two parts.','Lilac at Frostbite Fashions throws out sail-cloth scraps, and there are old sled runners lying around Mabel\'s Backyard.','Bring them here and we\'ll start building!'],items:['sailcloth','runners'],wait:'Sail cloth from Frostbite Fashions, runners from Mabel\'s Backyard. Then: WHOOSH.',
+    {ask:['Crew member! I need two parts.','Lilac at Frostbite Fashions throws out sail-cloth scraps, and there are old sled runners lying around Gunther\'s Backyard.','Bring them here and we\'ll start building!'],items:['sailcloth','runners'],wait:'Sail cloth from Frostbite Fashions, runners from Gunther\'s Backyard. Then: WHOOSH.',
       done:['You got both! Look at this cloth, it\'s practically begging to catch the wind.','Give me a day with my tools. Okay, an afternoon. Okay, a long lunch.']},
     {lines:['It\'s built! Well, mostly. It has a sail, two runners and a cup holder.','But a boat needs a name. A proper one. I trust you.'],ask:'What should we call it?',store:'boat',
       opts:[['The Slippery Sardine','The Slippery Sardine! Fast, shiny, slightly fishy. PERFECT.',8],['Frosty McFastface','Hahaha! Frosty McFastface! I\'m painting it on right now.',10],['The Otto Express','You named it after me?! I\'m not crying, the wind is just really strong today.',9]]},
     {lines:a=>[`Today's the day! ${a.boat||'The boat'} is ready for her first run across Glassy Lake.`,'You hold the rope, I\'ll steer. On three. One… two…','WHOOOOOSH!','We did it! Clean across the lake, and only one small spin at the end. The spin was on purpose. Mostly.','These are for you. My spare ice-boat goggles. Every crew member needs a pair.'],
       gift:a=>{if(!S.owned.includes('goggles'))S.owned.push('goggles');earn(60);return'You got the Ice-boat goggles and 60 coins! Wear them from your wardrobe.'}}]},
-  Juno:{title:'Juno\'s Secret Recipe',th:[4,20,35,50],done:'Juno\'s Berry Cocoa made it onto Mabel\'s menu!',
+  Juno:{title:'Juno\'s Secret Recipe',th:[4,20,35,50],done:'Juno\'s Berry Cocoa made it onto Gunther\'s menu!',
     confess:['Can I tell you something? Every recipe I make, I wonder if you\'ll like it.','You\'re my favourite person to cook for. By a lot.','Would you want to be together? Like, officially?'],ch:[
     {lines:['Oh! A customer! Wait, this is a furniture shop. I just like the show kitchen.','I\'m Juno. I\'m writing a cookbook of island recipes. Want to try my latest? Kelp-and-honey cookies.'],ask:'*crunch* So?',
       opts:[['Delicious!','Really? You\'re not just being nice? …You\'re being a little nice. I\'ll take it!',6],['Maybe a pinch less kelp?','Honest feedback! Chefs need that. Less kelp. Writing it down.',8],['Is it… meant to be crunchy?','It\'s meant to be chewy. Back to the mixing bowl!',3]]},
-    {ask:['I\'m making something special: a berry cocoa. But I\'m missing two things.','Snowberries from the greenhouse in Mabel\'s Backyard, and a scoop of cocoa nibs from the Cocoa Shack.','Could you grab them? I\'d go, but I have a tray in the oven. Probably. I should check.'],items:['snowberries','nibs'],wait:'Snowberries from Mabel\'s Backyard and cocoa nibs from the Cocoa Shack!',
+    {ask:['I\'m making something special: a berry cocoa. But I\'m missing two things.','Snowberries from the greenhouse in Gunther\'s Backyard, and a scoop of cocoa nibs from the Cocoa Shack.','Could you grab them? I\'d go, but I have a tray in the oven. Probably. I should check.'],items:['snowberries','nibs'],wait:'Snowberries from Gunther\'s Backyard and cocoa nibs from the Cocoa Shack!',
       done:['Ooh, these snowberries are perfect. So tart!','Okay. Mixing. Stirring. Tasting. …Oh. Oh, that\'s GOOD.']},
-    {lines:['The berry cocoa is ready. I think it\'s the best thing I\'ve ever made.','I want to show Mabel. If she likes it, it could go on the real menu!','But what if she hates it? What if she laughs?'],ask:'What do I do?',
+    {lines:['The berry cocoa is ready. I think it\'s the best thing I\'ve ever made.','I want to show Gunther. If he likes it, it could go on the real menu!','But what if she hates it? What if she laughs?'],ask:'What do I do?',
       opts:[['You\'ve got this, Juno.','…Yeah. Yeah! I\'ve got this!',8],['I\'ll come with you.','You\'d come? Okay. Everything\'s less scary with a friend.',10],['Maybe wait a bit?','…No. If I wait, I\'ll never do it. Thanks for letting me say that out loud.',4]]},
     {visit:['cafe',540,545],invite:['Meet me at the Cocoa Shack? I\'ll bring the recipe.','And my nerves. I\'m bringing a lot of nerves.'],
-      lines:['You came! Okay, Mabel\'s tasting it right now… she\'s sipping… she\'s… she\'s doing the happy wiggle!','She wants it on the menu! Juno\'s Berry Cocoa, six coins a mug!','I couldn\'t have done it without you. Here, the very first copy of my cookbook.'],
-      gift:a=>{give('cookbook');st2Unlocks();earn(50);return'Juno\'s Berry Cocoa is now on Mabel\'s menu! You also got Juno\'s cookbook and 50 coins.'}}]},
+      lines:['You came! Okay, Gunther\'s tasting it right now… she\'s sipping… she\'s… she\'s doing the happy wiggle!','She wants it on the menu! Juno\'s Berry Cocoa, six coins a mug!','I couldn\'t have done it without you. Here, the very first copy of my cookbook.'],
+      gift:a=>{give('cookbook');st2Unlocks();earn(50);return'Juno\'s Berry Cocoa is now on Gunther\'s menu! You also got Juno\'s cookbook and 50 coins.'}}]},
   Wynn:{title:'Wynn\'s Song',th:[4,20,35,50],done:'Wynn finished a whole song and played it at the Glow Hall!',
     confess:['So… that chorus. I wrote it thinking about someone.','It was you. It\'s always been you, since you found my pages.','Would you want to be together? Like, officially?'],ch:[
     {lines:['Oh! Sorry, I didn\'t see you there. I was just… humming. Badly.','I\'m Wynn. I write songs. Well, half-songs. I never finish them.'],ask:'Do you like music?',
@@ -4400,7 +4400,7 @@ function st2Pick(n,id,txt){return()=>{give(id);save();ST2_sfx('sparkle');say('Yo
 st2Thing('fashion',{label:'Sail-cloth scraps',box:[826,478,56,30],at:[800,530],show:st2PickShow('Otto','sailcloth'),act:st2Pick('Otto','sailcloth','A bright pink scrap of sail cloth, perfect for an ice boat. Lilac waves: "Take it, darling! Pink is FAST."'),draw:()=>st2Cloth(854,500)},'cloth',1);
 st2Thing('yard',{label:'Old sled runners',box:[620,478,80,26],at:[600,530],show:st2PickShow('Otto','runners'),act:st2Pick('Otto','runners','Two old wooden sled runners, a bit scratched but still smooth. Otto will love these.'),draw:()=>st2Runners(660,494)},'runners',1);
 st2Thing('yard',{label:'Snowberry bush',box:[790,392,64,40],at:[770,450],show:st2PickShow('Juno','snowberries'),act:st2Pick('Juno','snowberries','You pick a handful of tart, bright red snowberries from beside the greenhouse.'),draw:()=>st2Berries(822,428)},'berries',1);
-st2Thing('cafe',{label:'Cocoa nibs',box:[280,478,44,28],at:[300,530],show:st2PickShow('Juno','nibs'),act:st2Pick('Juno','nibs','Mabel hands you a little sack of cocoa nibs. "For Juno? That sweetheart. Tell her I said hello."'),draw:()=>st2Sack(302,504)},'sack',1);
+st2Thing('cafe',{label:'Cocoa nibs',box:[280,478,44,28],at:[300,530],show:st2PickShow('Juno','nibs'),act:st2Pick('Juno','nibs','Gunther hands you a little sack of cocoa nibs. "For Juno? That sweetheart. Tell her I said hello."'),draw:()=>st2Sack(302,504)},'sack',1);
 st2Thing('hill',{label:'Lyric page',box:[800,452,44,28],at:[780,500],show:st2PickShow('Wynn','lyric1'),act:st2Pick('Wynn','lyric1','A lyric page, a bit soggy: "The lighthouse hums a sleepy tune…"'),draw:()=>st2Paper(822,466,'#fffbe0')},'paper',1);
 st2Thing('boardwalk',{label:'Lyric page',box:[130,472,44,28],at:[160,525],show:st2PickShow('Wynn','lyric2'),act:st2Pick('Wynn','lyric2','A lyric page, stuck to a post: "…the ferry bobs beneath the moon…"'),draw:()=>st2Paper(152,486,'#fffbe0')},'paper',1);
 st2Thing('light',{label:'Lyric page',box:[196,472,44,28],at:[230,525],show:st2PickShow('Wynn','lyric3'),act:st2Pick('Wynn','lyric3','A lyric page under the stairs: "…and every road leads back to you." Oh. That\'s sweet.'),draw:()=>st2Paper(218,486,'#fffbe0')},'paper',1);
@@ -4424,7 +4424,7 @@ const ST2_TASKS={
   photo:{t:'Snap a photo with your Shellphone',i:'📷',ok:()=>true},
   date:{t:'Hang out with a friend (date or outing)',i:'💞',ok:()=>!!S.partner||Object.values(S.rel||{}).some(r=>r.f>=20)},
   explore:{t:d=>`Visit ${d.roomN}`,i:'🧭',ok:()=>true}};
-const ST2_EXPLORE=[['light','the Lighthouse'],['hall','the Glow Hall'],['lodge','the Ski Lodge'],['arcade','the Pebble Arcade'],['fashion','Frostbite Fashions'],['cinema','the Starlight Cinema'],['hill','Lantern Hill'],['pond','Glassy Lake'],['yard','Mabel\'s Backyard']].filter(([k])=>ROOMS[k]);
+const ST2_EXPLORE=[['light','the Lighthouse'],['hall','the Glow Hall'],['lodge','the Ski Lodge'],['arcade','the Pebble Arcade'],['fashion','Frostbite Fashions'],['cinema','the Starlight Cinema'],['hill','Lantern Hill'],['pond','Glassy Lake'],['yard','Gunther\'s Backyard']].filter(([k])=>ROOMS[k]);
 function st2Day(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function st2Yest(){const d=new Date();d.setDate(d.getDate()-1);return st2Day(d)}
 function st2Daily(){const st=ST2(),day=st2Day();if(st.daily&&st.daily.day===day&&Array.isArray(st.daily.list))return st.daily;
@@ -5003,7 +5003,7 @@ const MG3_BELLS={key:'bells',name:'Bell Echo',icon:'🔔',place:'Lantern Hill',u
       if(MG3.opt.mission)MG3_extra(`Patterns: ${len} / 5`);
       if(MG3.opt.mission&&len>=5){G.ph='won';MG3_after(.4,()=>{G.bells.forEach((b,k)=>MG3_after(k*.09,()=>G.ring(k,.7)));MG3_act(G.pk,'dance',2.2)});
         MG3_after(2.2,()=>MG3_missionWin('The hatch swings open!','A little hatch in the belfry clicks open. Something smells like cocoa up there…',()=>{give('beans');addLog('Found the cocoa beans in the belfry. Grackle fled again.');setM2(6);
-          seq('Professor Grackle',['CAW! My beans! I was going to corner the cocoa market and charge a hundred coins a cup!','Fine, keep your precious beans. But you haven\'t heard the last of me, Bureau brat!'],null,'Take the beans to Mabel')}));return}
+          seq('Professor Grackle',['CAW! My beans! I was going to corner the cocoa market and charge a hundred coins a cup!','Fine, keep your precious beans. But you haven\'t heard the last of me, Bureau brat!'],null,'Take the beans to Gunther')}));return}
       MG3_after(.35,()=>{MG3_pop(len%5===0?`${len} in a row!`:'Nice!',null,len%5===0?'big':'');MG3_act(G.pk,len%5===0?'cheer':'hopjoy',.8);if(len%5===0)MG3_s('sparkle',{v:.35})});
       G.addNote();MG3_after(1.3,()=>G.playSeq())}},
   goStrike(i){const G=this,pk=G.pk,bx=G.bells[i].x;const doStrike=()=>{G.ph='strike';G.sk=0;MG3_tw(.26,(e,k)=>{G.sk=k},null,()=>{if(G.ph==='strike')G.ph=G.listen?'your':'listen'})};
@@ -5869,7 +5869,7 @@ const _openGamesPZ=openGames;openGames=function(){_openGamesPZ();const row=$('mB
   const b=document.createElement('button');b.className='btn';b.textContent='🍕 Pizza Counter';row.appendChild(b);
   b.addEventListener('click',e=>{e.stopPropagation();closeModal();if(room==='cafe')pzStart();else{if(mode==='skip'&&typeof endSkip==='function')endSkip();go('cafe',[780,400],()=>pzStart())}})};
 
-/* ===================== Mabel's Stone Oven — pizza counter minigame (chunk: pizza.js) =====================
+/* ===================== Gunther's Stone Oven — pizza counter minigame (chunk: pizza.js) =====================
    Global entry: openPizza(). All other globals are prefixed PZ_. Hand-made stone-oven flow:
    customer + ticket -> stretch dough -> swirl sauce -> cheese & toppings -> brick oven bake -> serve & rate.
    v2: the kitchen renders in Three.js (PZ_*3 functions at the end) with this file's 2D canvas as a transparent UI layer;
@@ -5884,7 +5884,7 @@ const PZ_MENU=[
   [{n:'Olive Grove',s:'tomato',ch:1,t:{olive:5}},{n:'Pepper Pop',s:'tomato',ch:1,t:{pepper:3,olive:2}},{n:'Little Catch',s:'white',ch:1,t:{fish:2,kelp:2}}],
   [{n:'Fishy Feast',s:'tomato',ch:1,t:{shrimp:4,squid:3}},{n:'Seaweed Sunrise',s:'tomato',ch:0,t:{kelp:4,pepper:2}},{n:'Garden Glacier',s:'white',ch:1,t:{basil:3,olive:3,pepper:2}}],
   [{n:"Captain's Catch",s:'white',ch:1,t:{fish:2,shrimp:3,kelp:2}},{n:'Half & Half',s:'both',ch:1,t:{basil:3,squid:3}},{n:'Tidepool Treasure',s:'tomato',ch:1,t:{shrimp:3,squid:2,olive:3}}],
-  [{n:"Mabel's Special",s:'both',ch:1,t:{fish:2,squid:2,olive:3,basil:2}},{n:'Cove Supreme',s:'both',ch:1,t:{shrimp:3,kelp:2,pepper:3,olive:2}},{n:'Midnight Kelp',s:'white',ch:0,t:{kelp:4,squid:3,basil:2}}]];
+  [{n:"Gunther's Special",s:'both',ch:1,t:{fish:2,squid:2,olive:3,basil:2}},{n:'Cove Supreme',s:'both',ch:1,t:{shrimp:3,kelp:2,pepper:3,olive:2}},{n:'Midnight Kelp',s:'white',ch:0,t:{kelp:4,squid:3,basil:2}}]];
 const PZ_NAMES=['Pip','Tilly','Moss','Juniper','Bo','Wren','Clove','Sprout','Pebble','Dot','Fennel','Skipper','Puddle','Lumi'];
 const PZ_HATS=['none','beanie','cap','top','prop','earmuffs','bobble','beret','none'];
 const PZ_SCARVES=['#b8344a','#3f7a5a','#4a90d9','#e0a63a','#ff9ab8','#7a5ab8','#5fd0b8',null];
@@ -6087,7 +6087,7 @@ function PZ_rate(){
   const acc=.35*top+.2*sauce+.1*cheese+.25*bake+.1*speed,stars=acc>=.86?3:acc>=.62?2:1,tip=[0,1,3,5][stars],pts=Math.round(acc*100);
   const comps=[['top',top],['sauce',sauce],['cheese',cheese],['bake',bake]].sort((a,b)=>a[1]-b[1]),worst=comps[0][0];
   const hint={top:'my toppings got mixed up…',sauce:'it needs more sauce!',cheese:o.ch?"where's all the cheese?":'I asked for no cheese!',bake:b<PZ.g0?"it's a little doughy…":'it\'s a bit crispy…'}[worst];
-  const say=stars===3?PZ_pick(['Perfect! Best pizza on the island!','Wow, exactly what I dreamed of!','Mmm! Mabel would be proud!']):stars===2?'Tasty! Though '+hint:'Hmm… '+hint.charAt(0).toUpperCase()+hint.slice(1);
+  const say=stars===3?PZ_pick(['Perfect! Best pizza on the island!','Wow, exactly what I dreamed of!','Mmm! Gunther would be proud!']):stars===2?'Tasty! Though '+hint:'Hmm… '+hint.charAt(0).toUpperCase()+hint.slice(1);
   PZ.results.push({name:c.name,order:o.n,stars,pts,tip});PZ.coins+=tip;PZ.score+=pts;
   c.stars=stars;c.starT=0;c.say=say;c.sayT=3.2;c.ticketT=-1;
   if(stars>=2){c.dance=stars===3?1.6:.9;PZ_snd('k_confirmation_001',{v:.35},'dance')}else{c.shake=.7;PZ_sfx('brr')}
@@ -6230,7 +6230,7 @@ function PZ_counter(g,X0,Y0,WW,HH){
   g.fillStyle='#a8703f';PZ_rr(g,X0,y,282-X0+6,14,4);g.fill();g.fillStyle='rgba(255,255,255,.18)';g.fillRect(X0,y+2,282-X0,3);
   /* sign */
   g.save();g.translate(140,y+92);g.rotate(-.03);g.fillStyle='#fff7e4';PZ_rr(g,-100,-36,200,72,12);g.fill();g.strokeStyle='#a0442f';g.lineWidth=3;g.stroke();
-  g.fillStyle='#a0442f';g.font=PZ_font(0,22,1);g.textAlign='center';g.fillText("Mabel's",0,-6);g.fillStyle='#2a1e14';g.font=PZ_font(800,14);g.fillText('STONE OVEN PIZZA',0,18);g.restore();
+  g.fillStyle='#a0442f';g.font=PZ_font(0,22,1);g.textAlign='center';g.fillText("Gunther's",0,-6);g.fillStyle='#2a1e14';g.font=PZ_font(800,14);g.fillText('STONE OVEN PIZZA',0,18);g.restore();
 }
 function PZ_board(g){
   const L=PZ.L,x=L.board.x,y=L.board.y,R=PZ_RB+26;
@@ -6338,7 +6338,7 @@ function PZ_drawCust(g){
   const c=PZ.c,L=PZ.L;let x=c.x;if(c.shake>0)x+=Math.sin(PZ.t*40)*3*Math.min(1,c.shake*2);
   PZ_peng(x,L.cust.y,L.cust.s,{sp:c.sp,scarf:c.scarf,hat:c.hat,dir:c.dir,moving:c.moving,dance:c.dance>0?3:0});
   if(PZ.step==='leave'&&PZ.p){/* pizza box carried */const p=PZ.p;g.save();g.translate(c.x+c.dir*30,L.cust.y-L.cust.s*40);g.fillStyle='#f3e1bd';PZ_rr(g,-30,-8,60,16,3);g.fill();g.strokeStyle='#a0442f';g.lineWidth=2;g.stroke();
-    g.fillStyle='#a0442f';g.font=PZ_font(800,9);g.textAlign='center';g.fillText("MABEL'S",0,3);g.restore()}
+    g.fillStyle='#a0442f';g.font=PZ_font(800,9);g.textAlign='center';g.fillText("GUNTHER'S",0,3);g.restore()}
 }
 function PZ_custOver(g){
   const c=PZ.c,hd=PZ_custHead();if(!hd)return;const hy=hd.y,hx=hd.x;
@@ -6372,7 +6372,7 @@ function PZ_floats(g){
 }
 function PZ_hud(g,X0,WW){
   const L=PZ.L;g.fillStyle='rgba(42,30,20,.82)';g.fillRect(X0,0,WW,50);g.fillStyle='#e0a63a';g.fillRect(X0,48,WW,3);
-  g.textAlign='left';g.font=PZ_font(0,L.port?18:22,1);g.fillStyle='#fff7e4';g.fillText(L.port?"Mabel's Oven":"Mabel's Stone Oven",12,33);
+  g.textAlign='left';g.font=PZ_font(0,L.port?18:22,1);g.fillStyle='#fff7e4';g.fillText(L.port?"Gunther's Oven":"Gunther's Stone Oven",12,33);
   if(PZ.step==='intro')return;
   const tot=PZ.results.reduce((a,r)=>a+r.stars,0);
   const items=[[`${Math.min(PZ.round+1,PZ_SHIFT)}/${PZ_SHIFT}`,'peng'],[String(tot),'star'],[String(PZ.coins),'coin']];
@@ -6500,7 +6500,7 @@ function PZ_panel(g,X0,Y0,WW,HH,w,h){
 function PZ_intro(g,X0,Y0,WW,HH){
   const L=PZ.L,w=L.port?540:560,h=L.port?560:470,P=PZ_panel(g,X0,Y0,WW,HH,w,h),cx=L.VW/2;
   g.fillStyle='#fff7e4';g.font=PZ_font(0,28,1);g.textAlign='center';g.fillText('Pizza Shift at the Cocoa Shack',cx,P.y+39);
-  g.fillStyle='#2a1e14';g.font=PZ_font(700,16);g.fillText("Mabel's stone oven is fired up! Make pizzas for 5 hungry penguins.",cx,P.y+90,w-40);
+  g.fillStyle='#2a1e14';g.font=PZ_font(700,16);g.fillText("Gunther's stone oven is fired up! Make pizzas for 5 hungry penguins.",cx,P.y+90,w-40);
   const steps=[['Stretch','Drag outward on the dough ball'],['Sauce','Pick a jar, then hold & swirl'],['Top','Tap bins, then tap the pizza'],['Bake','Take it out in the golden zone'],['Serve','Match the ticket for 3 stars!']];
   steps.forEach(([a,b],i)=>{const y=P.y+132+i*(L.port?62:50);g.fillStyle='#e0a63a';g.beginPath();g.arc(P.x+50,y,17,0,7);g.fill();g.strokeStyle='#2a1e14';g.lineWidth=2;g.stroke();
     g.fillStyle='#2a1e14';g.font=PZ_font(0,18,1);g.textAlign='center';g.fillText(String(i+1),P.x+50,y+6);
@@ -6529,7 +6529,7 @@ function PZ_endPanel(g,X0,Y0,WW,HH){
 }
 
 
-/* ===================== Mabel's Stone Oven — 3D kitchen renderer (Three.js r128) =====================
+/* ===================== Gunther's Stone Oven — 3D kitchen renderer (Three.js r128) =====================
    The game logic above works in "2D pizza units" (pizza radius PZ_RB=135). Here one unit = PZ_S3 metres.
    Pizza-local 2D (lx,ly) maps to world (x=lx, z=ly) relative to the pizza group, so scoring code is untouched. */
 const PZ_S3=.0105;
@@ -6620,7 +6620,7 @@ function PZ_build3(T3){
   const oven=PZ_oven3(T3,brick);root.add(oven);
   /* wall dressing: menu board + string lights + shelf */
   const menuT=PZ_tex(512,256,(g,w,h)=>{g.fillStyle='#2b2a2a';g.fillRect(0,0,w,h);g.strokeStyle='#8a5a36';g.lineWidth=18;g.strokeRect(0,0,w,h);g.fillStyle='#fff7e4';g.textAlign='center';
-    g.font='400 58px Sniglet, system-ui, sans-serif';g.fillText("Mabel's",w/2,96);g.font='800 38px Nunito, system-ui, sans-serif';g.fillStyle='#ffd068';g.fillText('STONE OVEN PIZZA',w/2,160);
+    g.font='400 58px Sniglet, system-ui, sans-serif';g.fillText("Gunther's",w/2,96);g.font='800 38px Nunito, system-ui, sans-serif';g.fillStyle='#ffd068';g.fillText('STONE OVEN PIZZA',w/2,160);
     g.font='700 24px Nunito, system-ui, sans-serif';g.fillStyle='#f3d6a8';g.fillText('hand-stretched · baked to order',w/2,206)});
   const menu=mesh(new THREE.PlaneGeometry(3.2,1.6),new THREE.MeshBasicMaterial({map:menuT}));menu.position.set(-.6,2.4,-6.35);menu.castShadow=false;root.add(menu);
   const shelf=box(4,.12,.5,'#8a5a36',-5.6,2.2,-6.15);root.add(shelf);for(let i=0;i<5;i++){root.add(cyl(.18,.18,.45+((i*37)%3)*.12,['#e0a63a','#3f7a5a','#b8344a','#fff7e4','#4a90d9'][i],-7.2+i*.8,2.5,-6.1))}
@@ -7247,7 +7247,7 @@ function AI_info(st,o){const I=AI_INF;I.special=null;I.held=null;I.slide=null;
   else{const b=o||st.ref||{};I.mv=!!b.moving;I.sit=b.sit||null;I.ds=b.dance?(b.dance===true?1:+b.dance||1):0;I.skate=!!b.skate;const rb=st.ref||b;I.bub=rb.bubble||'';I.bt=rb.bt||0}
   if(o&&o.dance&&!I.ds)I.ds=o.dance===true?1:+o.dance||1;
   return I}
-/* Mabel making your drink: pours/stirs at the machine, then hands the mug over (2D + 3D café) */
+/* Gunther making your drink: pours/stirs at the machine, then hands the mug over (2D + 3D café) */
 function AI_mabSp(pp,t){if(typeof brew==='undefined'||!brew)return;const b=brew.t;if(b>.6&&b<2.8){AI_A(pp.R,1.45+.28*Math.sin(b*7),1.5,AI_seg(b,.6,.85)*(1-AI_seg(b,2.55,2.8)));pp.headP+=.12;pp.lean+=.05;if(b>2.2){pp.item=1;pp.itemR=1}}
   else if(b>=2.8){const k=AI_bump(b,2.8,3.4);AI_A(pp.R,1.5,1.45,k);pp.item=b<3.3?1:0;pp.itemR=1;pp.eye=2;pp.lean+=.05*k}}
 const AI_dp0=drawPenguin;
@@ -7386,7 +7386,7 @@ const AI_pres0=presObj;presObj=function(){const o=AI_pres0.apply(this,arguments)
 if(typeof socSend==='function'){const AI_ss0=socSend;socSend=function(to,k,x){try{const o=remotes.get(to);if(k==='wave')AI_gest(AI.me,'wave',{o});else if(k==='gift')AI_gest(AI.me,'give',{o})}catch(e){}return AI_ss0.apply(this,arguments)}}
 if(typeof SOC_REQ!=='undefined'){for(const k of['hi5','hug']){const R=SOC_REQ[k];if(!R||!R.fx)continue;const f0=R.fx;R.fx=function(o,n){try{AI_gest(AI.me,k,{o:o||null})}catch(e){}return f0.apply(this,arguments)}}}
 
-/* Mabel in the 3D café walks to the machine, pours, and hands your drink over (same pose as 2D) */
+/* Gunther in the 3D café walks to the machine, pours, and hands your drink over (same pose as 2D) */
 function AI_mabel3(g,M){let mab=null;g.traverse(o=>{if(!mab&&o.userData&&o.userData.fl&&Math.abs(o.position.z+5.4)<.02)mab=o});if(!mab)return;AI_rig(mab);
   const st=AI_newSt('mabel','gen',null),I={mv:false,sit:null,ds:0,skate:false,held:null,bub:'',bt:0,slide:null,special:AI_mabSp},E={obj:mab,face:0},u=mab.userData;
   u.fn=(o,t,dt)=>{if(W3.room!=='cafe'||!W3.M)return;let x2=480,face=0,mv=false;const b=typeof brew!=='undefined'?brew:null;
@@ -9598,7 +9598,7 @@ function CF_mug(x,y,col,steam){const c=ctx;c.fillStyle=col;rr(x-5,y-10,10,10,2);
   if(steam)for(let i=0;i<2;i++){const p=(T*.6+i*.5+x*.01)%1;c.fillStyle=`rgba(255,250,240,${.35*(1-p)})`;circ(x+Math.sin(T*2+i*2+x)*3,y-14-p*22,2.5+p*4)}}
 function CF_globe(x,y,lit){const c=ctx;c.strokeStyle='#1e120a';c.lineWidth=1.5;c.beginPath();c.moveTo(x,12);c.lineTo(x,y-12);c.stroke();c.fillStyle='#b8862e';rr(x-5,y-16,10,6,2);c.fill();
   const g=c.createRadialGradient(x-3,y-3,1,x,y,13);g.addColorStop(0,'#fffbe8');g.addColorStop(.6,lit?'#ffd98a':'#f3e2c0');g.addColorStop(1,lit?'#e8a64a':'#d8c09a');c.fillStyle=g;circ(x,y,12);c.strokeStyle='rgba(60,30,10,.6)';c.lineWidth=1;c.stroke()}
-/* layer 1: everything behind Mabel */
+/* layer 1: everything behind Gunther */
 function CF_drawBg(){const c=ctx,w=CF.WIN;
   CF_bricks(c,0,12,960,270,12,32,77);
   const vg=c.createLinearGradient(0,12,0,270);vg.addColorStop(0,'rgba(30,12,6,.35)');vg.addColorStop(.4,'rgba(30,12,6,0)');vg.addColorStop(1,'rgba(30,12,6,.12)');c.fillStyle=vg;c.fillRect(0,12,960,258);
@@ -9644,7 +9644,7 @@ function CF_drawBg(){const c=ctx,w=CF.WIN;
   c.strokeStyle='#3a2014';c.lineWidth=6;for(const x of[397,493]){c.beginPath();c.moveTo(x,262);c.lineTo(x,CF_archY(x));c.stroke()}
   c.beginPath();c.moveTo(300,w.sy);c.lineTo(590,w.sy);c.moveTo(300,182);c.lineTo(590,182);c.stroke();c.lineWidth=3;c.beginPath();c.ellipse(w.cx,w.sy,48,26,0,Math.PI,Math.PI*2);c.stroke();c.restore();
   CF_arcText(c,'COCOA SHACK',w.cx,360,300,27,'#ffd068','#3a1c10');
-  c.save();c.font='800 10px Nunito, system-ui';c.textAlign='center';c.fillStyle='#ffe9b8';c.strokeStyle='rgba(40,20,10,.7)';c.lineWidth=3;c.strokeText('· MABEL\'S · HOT COCOA & COFFEE ·',w.cx,93);c.fillText('· MABEL\'S · HOT COCOA & COFFEE ·',w.cx,93);c.restore();
+  c.save();c.font='800 10px Nunito, system-ui';c.textAlign='center';c.fillStyle='#ffe9b8';c.strokeStyle='rgba(40,20,10,.7)';c.lineWidth=3;c.strokeText('· GUNTHER\'S · HOT COCOA & COFFEE ·',w.cx,93);c.fillText('· GUNTHER\'S · HOT COCOA & COFFEE ·',w.cx,93);c.restore();
   c.fillStyle='#6b4026';c.fillRect(290,258,310,9);c.fillStyle='#8a5530';c.fillRect(290,258,310,3);
   /* mug shelf */
   c.fillStyle=lg(0,148,0,160,'#9a6a42','#5a3820');c.fillRect(600,150,280,10);c.fillStyle='#3a2416';c.fillRect(612,160,8,18);c.fillRect(860,160,8,18);
@@ -9659,7 +9659,7 @@ function CF_drawBg(){const c=ctx,w=CF.WIN;
   CF_bentChair(92,570,1);CF_bentChair(208,570,-1);CF_roundTable(150,528);CF_mug(138,526,'#f3e6c8',false);CF_mug(162,529,'#2f8a86',false);
   /* exit mat */
   c.fillStyle='#4a6a3a';rr(420,578,120,22,6);c.fill();c.fillStyle='#f4f7fb';c.font='400 13px Sniglet, system-ui';c.textAlign='center';c.fillText('EXIT',480,594);c.textAlign='left'}
-/* layer 2: counters in front of Mabel */
+/* layer 2: counters in front of Gunther */
 function CF_drawBg2(){const c=ctx;
   /* long wooden counter */
   c.fillStyle='rgba(20,10,5,.25)';c.fillRect(296,350,372,8);
@@ -9703,7 +9703,7 @@ function CF_draw(){const c=ctx,n=CF_n();CF_cache();
   c.save();CF_winPath(c);c.clip();const sg=c.createLinearGradient(0,22,0,262);sg.addColorStop(0,n>.4?'#141a35':'#7fa6d0');sg.addColorStop(1,n>.4?'#46507e':'#e3edf5');c.fillStyle=sg;c.fillRect(300,22,290,240);
   if(typeof lwBlit==='function'&&typeof LW!=='undefined'&&LW.cv)lwBlit(300,22,290,240,.5);c.restore();
   c.drawImage(CF.bg,0,0,960,600);
-  /* Mabel (same motion as before; AI_ layer animates her pose) */
+  /* Gunther (same motion as before; AI_ layer animates her pose) */
   let mx=480,md=1,mm=false;if(typeof brew!=='undefined'&&brew){const t=brew.t;if(t<.6){mx=480-80*t/.6;mm=true;md=-1}else if(t<2.8){mx=400;md=-1}else{mx=400+80*Math.min(1,(t-2.8)/.6);mm=true}}
   drawPenguin(mx,300,1,{sp:'emperor',hat:'none',dir:md,moving:mm,apron:true});
   c.drawImage(CF.bg2,0,0,960,600);
@@ -9786,7 +9786,7 @@ function CF_menuCv(){return CF_cvs(256,200,g=>{g.fillStyle='#5a3220';g.fillRect(
   g.fillStyle='#f4efe2';g.font='400 28px Sniglet, sans-serif';g.textAlign='center';g.fillText('MENU',128,44);g.strokeStyle='#ff9ab8';g.lineWidth=3;g.beginPath();g.moveTo(80,52);g.quadraticCurveTo(128,60,176,52);g.stroke();
   g.font='bold 17px Nunito, sans-serif';[['Hot cocoa','5','#f4efe2'],['Marshmallow cocoa','8','#ffd068'],['Coffee','4','#f4efe2'],['Kelp tea','4','#9fe0c8'],['Pizza (oven)','✶','#ff9ab8']].forEach(([a,b,col],i)=>{g.fillStyle=col;g.textAlign='left';g.fillText(a,24,82+i*23);g.textAlign='right';g.fillText(b,232,82+i*23)})})}
 function CF_letterCv(){return CF_cvs(512,160,g=>{CF_arcText(g,'COCOA SHACK',256,420,330,44,'#ffd068','#3a1c10');g.font='800 15px Nunito, sans-serif';g.textAlign='center';g.fillStyle='#ffe9b8';g.strokeStyle='rgba(40,20,10,.75)';g.lineWidth=4;
-  g.strokeText("· MABEL'S · HOT COCOA & COFFEE ·",256,138);g.fillText("· MABEL'S · HOT COCOA & COFFEE ·",256,138)})}
+  g.strokeText("· GUNTHER'S · HOT COCOA & COFFEE ·",256,138);g.fillText("· GUNTHER'S · HOT COCOA & COFFEE ·",256,138)})}
 function CF_frameCv(kind,fc){return CF_cvs(128,160,()=>DR2.frame(0,0,128,160,kind,fc))}
 function CF_build3(g,M){const cg=new THREE.Group();cg.name='cfCafe';g.add(cg);
   const X=M.X,Z=M.Z,add=(m,p)=>{(p||cg).add(m);return m};
@@ -9910,7 +9910,7 @@ const _buildW3CR=buildW3;buildW3=function(){const r=_buildW3CR.apply(this,argume
 
 /* ================= SD_: Snowball Showdown — 3D snowball duel (vs Kit / Nova / Sol bots, or a real online penguin) =================
    Built on the MG3 framework (overlay, renderer, cards, input, particles, penguin rig). Adds MG3_GAMES.duel + a Games-menu row,
-   a snow fort in Mabel's Backyard (2D + 3D) that opens it, and a "Snowball duel" request in the real-player talk menu.
+   a snow fort in Gunther's Backyard (2D + 3D) that opens it, and a "Snowball duel" request in the real-player talk menu.
    Online: challenge/accept rides the v52 social `ix` events (sdq/sda/sdc); the live match syncs through a presence field `sd`
    ({id,to,h,sq,x,d,c,ev[...]} ~10 Hz; host also sends ph/r/hp/rw/tl/w). The challenger (host) resolves every hit and runs rounds.
    Overrides (wrap + call through): MG3_title (duel only), MG3_pause (online duel only), talkPlayer, say (only while talkPlayer
@@ -10030,7 +10030,7 @@ function SD_build(root){const sc=MG3.scene;sc.background=MG3_sky('#7fb6e6','#f3f
   root.add(box(90,1,80,'#f4f8fc',0,-.5,-8));
   const lane=sph(1,'#e6eff8',0,.005,0,4.6,.01,4.2);lane.receiveShadow=true;lane.castShadow=false;root.add(lane);
   for(let i=0;i<26;i++){const p=sph(MG3_rand(.2,.5),'#eaf2fa',MG3_rand(-7,7),0,MG3_rand(-3.4,3.4),1.6,.18,1.2);p.castShadow=false;root.add(p)}
-  /* Mabel's Cocoa Shack + yard backdrop */
+  /* Gunther's Cocoa Shack + yard backdrop */
   const sh=new THREE.Group();sh.position.set(-2,0,-21);root.add(sh);sh.add(box(13,6,3,'#c8644a',0,3,0));sh.add(box(13.6,.5,3.6,'#5a3326',0,6.2,0));sh.add(box(13.8,.55,3.8,'#ffffff',0,6.6,0));
   sh.add(box(1.6,2.2,.1,'#4a2a1f',0,1.1,1.53));for(const s of[-1,1])sh.add(box(2,1.4,.1,'#ffd68a',s*4,3.6,1.53,{emissive:'#ffcc66',emissiveIntensity:.5}));outline3(sh,.04);
   const trees=['holiday/tree-snow-a','holiday/tree-snow-b','holiday/tree-snow-c','nature/tree_pineRoundA','nature/tree_pineRoundC'];
@@ -10291,7 +10291,7 @@ function SD_title(){if(!SD_live())return;if(SD.pendingNet){const N=SD.pendingNet
   if(SD.net)SD_netClose();SD.mode='bot';SD.ended=false;MG3.state='title';SD.lobby=false;SD.ph='off';MG3_hint('');MG3_meterOff();SD_aimShow(false);SD_touchUI();
   SD.diff=MG3_cl(S.sdDiff==null?1:+S.sdDiff,0,2);SD.riv=SD_RIV[SD.diff];SD.oppName=SD.riv.n;if(SD.oppLook!==SD.riv.look)SD_setOpp(SD.riv.look);SD.hp={me:3,op:3};SD.rw={me:0,op:0};SD.timer=SD_RT;SD_hud();SD_camIdle();
   MG3_extra('');const G=MG3.g;
-  MG3_card(`<div class="mg3ic">❄️</div><h2>Snowball Showdown</h2><p class="mg3pl">Mabel's Backyard · best of 5 rounds</p>
+  MG3_card(`<div class="mg3ic">❄️</div><h2>Snowball Showdown</h2><p class="mg3pl">Gunther's Backyard · best of 5 rounds</p>
     <div class="sdDfs">${SD_RIV.map((r,i)=>`<button class="sdDf${i===SD.diff?' on':''}" data-d="${i}">${esc(r.n)}<small>${r.lbl} · ${r.coins} coins</small></button>`).join('')}</div>
     <div class="mg3how"><b>How to play</b><ul>${G.how.map(h=>`<li>${h}</li>`).join('')}</ul></div><p class="mg3pl">Best: <b>${MG3_bestOf('duel')}</b> points · Esc pauses</p>`,
     [{label:'Duel '+SD.riv.n,fn:()=>{SD.mode='bot';MG3_play()}},{label:'Play online',alt:1,fn:SD_lobby},{label:'Exit',alt:1,fn:()=>MG3_exit()}]);
@@ -10308,7 +10308,7 @@ function SD_lobbyFill(){const box=MG3_q('.sdList');if(!box){SD.lobby=false;retur
   box.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();MG3_ui();SD_challenge(b.dataset.p)})}
 
 /* ---------- the MG3 game object ---------- */
-const SD_GAME={key:'duel',name:'Snowball Showdown',icon:'❄️',place:"Mabel's Backyard",unit:'Points',
+const SD_GAME={key:'duel',name:'Snowball Showdown',icon:'❄️',place:"Gunther's Backyard",unit:'Points',
   how:['<b>Move</b> with A/D or the arrow keys (◀ ▶ on touch).','<b>Hold</b> the mouse, Space or a finger on the field to wind up, <b>aim</b> at your rival, then <b>let go</b>. More power = a faster snowball that\'s harder to dodge.',
     '<b>Duck</b> (S, ↓, Shift, right-click or DUCK) behind your snow wall to block throws and <b>scoop</b> new snowballs. You carry 3. Walls crumble when hit!','Splat your rival 3 times to win a round. First to win 3 rounds takes the Showdown!'],
   build(root){SD.balls=[];SD.decals=[];SD.ended=false;SD.ph='off';SD.touch=false;SD.cf=false;SD.op=null;SD.me=null;SD.oppLook=null;SD.flagsOp=null;SD.mode=SD.pendingNet?'online':'bot';
@@ -10339,7 +10339,7 @@ const SD_GAME={key:'duel',name:'Snowball Showdown',icon:'❄️',place:"Mabel's 
 
 /* ---------- framework hooks ---------- */
 MG3_GAMES.duel=SD_GAME;
-MG3_LIST.push(['duel',"Mabel's Backyard",'Best-of-5 snowball duel vs Kit, Nova or Sol, or challenge a real penguin online.']);
+MG3_LIST.push(['duel',"Gunther's Backyard",'Best-of-5 snowball duel vs Kit, Nova or Sol, or challenge a real penguin online.']);
 const SD_title0=MG3_title;MG3_title=function(){if(MG3.key==='duel'&&MG3.g===SD_GAME)return SD_title();return SD_title0.apply(this,arguments)};
 /* online duels can't freeze time for the other player: Esc / losing focus asks before forfeiting instead of pausing */
 const SD_pause0=MG3_pause;MG3_pause=function(on){if(MG3.open&&MG3.key==='duel'&&SD_on()&&MG3.state==='play'){const cf=SD.ui&&SD.ui.cf;if(!cf)return;
@@ -10353,7 +10353,7 @@ const SD_talk0=talkPlayer;talkPlayer=function(peer){SD.tpPeer=peer;try{return SD
 const SD_say0=say;say=function(name,text,choices){if(SD.tpPeer&&Array.isArray(choices)){const peer=SD.tpPeer;SD.tpPeer=null;const i=choices.findIndex(c=>c&&c.label==='Bye');
     const opt={label:'Snowball duel ❄️',fn:()=>SD_challenge(peer)};if(i>=0)choices.splice(i,0,opt);else choices.push(opt)}return SD_say0.apply(this,arguments)};
 
-/* ---------- a snow fort in Mabel's Backyard opens the game (2D + 3D) ---------- */
+/* ---------- a snow fort in Gunther's Backyard opens the game (2D + 3D) ---------- */
 function SD_fort2D(){const x=777,y=506,t=typeof T==='number'?T:0;ctx.save();ctx.translate(x,y);ctx.scale(1.25,1.25);ctx.translate(-x,-y);ctx.fillStyle='rgba(40,60,100,.16)';ell(x,y+2,74,12);
   const rows=[[-62,-14,7],[-55,-34,6]];for(const[ox,oy,n]of rows)for(let i=0;i<n;i++){const bx=x+ox+i*18+(oy<-20?4:0),by=y+oy+Math.abs(i-(n-1)/2)*1.5;ctx.fillStyle=i%2?'#f4f8fc':'#e6eff8';rr(bx,by,18,19,4);ctx.fill();ctx.strokeStyle='rgba(18,20,28,.55)';ctx.lineWidth=1.5;ctx.stroke()}
   ctx.fillStyle='#ffffff';ell(x-40,y-36,14,5);ell(x+30,y-36,16,5);

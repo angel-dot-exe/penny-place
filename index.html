@@ -9525,6 +9525,29 @@ if(typeof ROOM3!=='undefined'&&ROOM3.hill){const _h3SR=ROOM3.hill;ROOM3.hill=fun
     const post=box(.14,1.4,.14,'#5a3326',2.2,.7,.2);G.add(post);const sg=signPlane('SLED DASH',1.8,.6,'#7a3d22','#fff7e4','#fff7e4');sg.position.set(2.2,1.55,.3);G.add(sg);
     if(typeof outline3==='function')outline3(G,.03);g.add(G)}catch(e){console.warn('sled rack 3D',e)}return r}}
 
+/* ================= v65: a clear way out of the cabin (doormat in 2D + 3D) and a Home button on the bottom bar ================= */
+/* 2D: welcome mat + bobbing "Outside" sign over the existing exit at the bottom of the cabin */
+function hxMat(){const t=T,b=Math.sin(t*3)*2;ctx.save();
+  ctx.fillStyle='rgba(30,15,5,.25)';rr(412,566,136,30,10);ctx.fill();ctx.fillStyle='#b8344a';rr(416,562,128,28,9);ctx.fill();ctx.fillStyle='#e0a63a';rr(424,568,112,16,6);ctx.fill();
+  ctx.fillStyle='#7a2232';ctx.font='800 11px Nunito, system-ui';ctx.textAlign='center';ctx.fillText('WELCOME',480,580);
+  ctx.fillStyle='rgba(18,26,48,.82)';rr(556+b,564,98,24,12);ctx.fill();ctx.fillStyle='#ffe3a3';ctx.font='800 13px Nunito, system-ui';ctx.fillText('⬅ Outside',605+b,581);ctx.textAlign='left';ctx.restore()}
+for(const k of['home','visit']){const R=ROOMS[k];if(!R)continue;const _d=R.draw;R.draw=function(){const r=_d.apply(this,arguments);try{if(!decor)hxMat()}catch(e){}return r}}
+/* 3D cabin: a doormat by the front wall; walk onto it to head outside */
+const HX={armed:false,mat:null};
+const _decor3DHX=decor3D;decor3D=function(){const r=_decor3DHX.apply(this,arguments);try{const g=V3.roomG,G=new THREE.Group();G.position.set(0,0,5.35);
+    G.add(box(3.2,.05,1.1,'#b8344a',0,.03,0));G.add(box(2.7,.06,.7,'#e0a63a',0,.04,0));const sg=signPlane('⬇ OUTSIDE',2.2,.55,'#ffe3a3','#12141c','#1b2440');sg.position.set(0,.7,.2);sg.rotation.x=-.5;G.add(sg);
+    G.userData.hxSign=sg;g.add(G);HX.mat=G}catch(e){console.warn('doormat 3D',e)}return r};
+const _anim3HX=anim3;anim3=function(now){const r=_anim3HX.apply(this,arguments);try{if(!V3.open)return r;
+    if(HX.mat&&HX.mat.userData.hxSign)HX.mat.userData.hxSign.position.y=.7+Math.sin(now/1000*3)*.06;
+    const onMat=V3.pos.z>5.05&&Math.abs(V3.pos.x)<1.6;if(!onMat&&V3.pos.z<4.4)HX.armed=true;
+    if(onMat&&HX.armed&&!V3.decor&&!busy()){HX.armed=false;$('v3Exit').click()}}catch(e){}return r};
+const _open3DHX=open3D;open3D=function(){HX.armed=false;return _open3DHX.apply(this,arguments)};
+/* Home button on the bottom bar */
+(()=>{const map=$('bMap');if(!map||$('bHome'))return;const b=document.createElement('button');b.className='ib';b.id='bHome';b.title='Go home';b.setAttribute('aria-label','Go home');
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>';map.parentNode.insertBefore(b,map);
+  b.onclick=()=>{if(!inGame)return;if(typeof MG3!=='undefined'&&MG3.open)return;if(busy()){toast('Finish what you\'re doing first');return}
+    if(room==='home'){toast('You\'re already home ♥');return}if(typeof blip==='function')blip();sfx.door&&sfx.door();go('home',[480,540])}})();
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

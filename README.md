@@ -1,4 +1,4 @@
-# Kelpwick Cove
+# Penny Place
 
 A cosy, original penguin island MMO that runs in the browser: explore the island in 2D or 3D, decorate your cabin, play minigames, make friends with townsfolk and real players, and go on dates.
 

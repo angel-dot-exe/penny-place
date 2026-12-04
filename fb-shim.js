@@ -1,4 +1,4 @@
-/* Kelpwick Cove — Firebase adapter for hosting outside Claude (Netlify etc.).
+/* Penny Place — Firebase adapter for hosting outside Claude (Netlify etc.).
    The game talks to window.claude.use('room'|'db'|'user'). On claude.ai that is provided by Claude.
    Here we provide the same small interface backed by Firebase (Anonymous Auth + Realtime Database).
    Needs window.KC_FIREBASE (see firebase-config.js). Without it the game stays single-player. */

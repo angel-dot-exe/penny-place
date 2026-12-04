@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Kelpwick Cove</title>
+<title>Penny Place</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sniglet:wght@400;800&family=Nunito:wght@600;800&display=swap">
@@ -252,8 +252,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-
 
 <div id="app">
   <div id="wrap">
-    <canvas id="cv" width="960" height="600" aria-label="Kelpwick Cove game world. Click or tap to walk and interact."></canvas>
-    <div id="w3" hidden><canvas id="w3Canvas" aria-label="3D view of Kelpwick Cove"></canvas><canvas id="w3o"></canvas><div class="w3bar"><button id="w3Cam">Camera: whole area</button></div></div>
+    <canvas id="cv" width="960" height="600" aria-label="Penny Place game world. Click or tap to walk and interact."></canvas>
+    <div id="w3" hidden><canvas id="w3Canvas" aria-label="3D view of Penny Place"></canvas><canvas id="w3o"></canvas><div class="w3bar"><button id="w3Cam">Camera: whole area</button></div></div>
     <div class="hud tl">
       <div class="pill"><span class="coin"></span><b id="coins">50</b></div>
       <div class="pill" id="roomName">The Boardwalk</div>
@@ -330,8 +330,8 @@ const ITEMS={
   scanner:['Snow scanner','Bureau gadget that shows fresh tracks in the snow.'],
   gnote:['Scrambled note','Grackle\'s note, written in a shifted-letter code. Decode it from your Shellphone.'],
   beans:['Sack of cocoa beans','Gunther\'s whole shipment. Heavy, and it smells amazing.'],
-  cmedal:['Cocoa Medal','For rescuing Kelpwick Cove\'s cocoa supply.'],
-  pin:['Local pin','You finished every starter task. Welcome to Kelpwick Cove!'],
+  cmedal:['Cocoa Medal','For rescuing Penny Place\'s cocoa supply.'],
+  pin:['Local pin','You finished every starter task. Welcome to Penny Place!'],
   star:['Field Agent star','Promotion to full Field Agent of the Driftwood Bureau.']
 };
 const KEY='kelpwick-cove-v1';
@@ -464,7 +464,7 @@ function drawBoardwalk(){
   [[280,'#b8344a'],[410,'#3f7a5a'],[690,'#e0a63a'],[830,'#4a90d9']].forEach(([bx,c],i)=>drawBoat(bx,246+Math.sin(T*1.6+i*1.3)*3,c));
   if(S.stage>=5){const fx=790,fy=232+Math.sin(T*1.2)*2;ctx.fillStyle='#f4f7fb';poly([fx-120,fy,fx+120,fy,fx+100,fy+28,fx-104,fy+28]);ctx.fillStyle='#b8344a';ctx.fillRect(fx-116,fy+6,232,6);
     ctx.fillStyle='#e9eef6';rr(fx-60,fy-34,110,34,6);ctx.fill();ctx.fillStyle='#4a90d9';for(let i=0;i<4;i++){rr(fx-50+i*26,fy-26,16,12,3);ctx.fill()}ctx.fillStyle='#2a1e14';ctx.fillRect(fx+20,fy-56,12,22);
-    ctx.font='400 13px Sniglet, system-ui';ctx.fillStyle='#2c587a';ctx.fillText('KELPWICK FERRY',fx-50,fy+24)}
+    ctx.font='400 13px Sniglet, system-ui';ctx.fillStyle='#2c587a';ctx.fillText('PENNY FERRY',fx-50,fy+24)}
   fog(.28,215);
   ctx.fillStyle='#5e4027';for(let i=0;i<4;i++)ctx.fillRect(526+i*28,206,8,110);
   ctx.fillStyle='#8a6440';ctx.fillRect(520,206,100,100);ctx.strokeStyle='#6d4c2f';ctx.lineWidth=2;for(let x=520;x<=620;x+=14){ctx.beginPath();ctx.moveTo(x,206);ctx.lineTo(x,306);ctx.stroke()}
@@ -704,7 +704,7 @@ function useFurn(f){const k=f.k;
   if(k==='tank'){sfx.bubbles();P.bubble='hi fishies!';P.bt=3;return}
   if(k==='globe'){f.shake=T;sfx.sparkle();return}
   if(k==='ftree')return say('You','The little tree twinkles away. It makes the whole cabin feel like the festival.');
-  if(k==='painting')return say('You','A painting of Kelpwick Cove at sunset. You can almost hear the foghorn.');
+  if(k==='painting')return say('You','A painting of Penny Place at sunset. You can almost hear the foghorn.');
   if(k==='clock'){const d=new Date();return say('You',`The clock says ${d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. Cocoa o'clock, basically.`)}
   if(k==='photo')return say('You','Photos of you and your friends at the Glow Hall. Everyone is mid-dance.');
   P.bubble='so soft';P.bt=2;
@@ -767,7 +767,7 @@ const ROOMS={
     exits:[{box:[70,110,80,320],at:[170,440],to:'hill',spawn:[440,420],label:'Climb up to Lantern Hill'}],
     things:[
       {label:'Director Marlowe',box:[480,260,90,155],at:[440,440],y:415,draw:()=>drawHeron(525,415,1.05),act:()=>marlowe()},
-      {label:'Island Watch screen',box:[250,40,460,220],at:[480,400],act:()=>say('You',S.stage<5?'The Bureau map. A red dot blinks over Lantern Hill: the foghorn is offline.':'The Bureau map glows calm green. All quiet on Kelpwick Cove. For now.')}
+      {label:'Island Watch screen',box:[250,40,460,220],at:[480,400],act:()=>say('You',S.stage<5?'The Bureau map. A red dot blinks over Lantern Hill: the foghorn is offline.':'The Bureau map glows calm green. All quiet on Penny Place. For now.')}
     ]}
 };
 
@@ -861,7 +861,7 @@ function foghornAct(){
 }
 function marlowe(){
   const st=S.stage;
-  if(st===1)return seq('Director Marlowe',['Ah. {name}. You found the hatch. Welcome to the Driftwood Bureau. We keep Kelpwick Cove safe, quietly.',
+  if(st===1)return seq('Director Marlowe',['Ah. {name}. You found the hatch. Welcome to the Driftwood Bureau. We keep Penny Place safe, quietly.',
     'Last night someone pried the brass reed out of the Lantern Hill foghorn. The fog is thick and the ferry cannot dock without it.',
     'Our only evidence: black feathers at the scene. That smells like Professor Grackle. Monocle, bad attitude, worse puns.',
     'Ask around town. Gunther at the Cocoa Shack notices everyone, and Pike sees every boat that comes and goes. Your Shellphone will log what you learn.'],
@@ -1078,7 +1078,7 @@ let FRAME_ERR=0;function frame(now){requestAnimationFrame(frame);const dt=Math.m
 function pickers(id){return`<p class="label">Species</p><div class="hats" id="${id}Sp">${Object.entries(SPECIES).map(([k,n])=>`<button data-v="${k}" aria-pressed="${k===S.sp}">${n}</button>`).join('')}</div>
   <p class="label">Scarf colour</p><div class="sw" id="${id}Sc">${SCARVES.map(c=>`<button style="background:${c}" data-v="${c}" aria-label="Scarf colour ${c}" aria-pressed="${c===S.scarf}"></button>`).join('')}</div>`}
 function bindPick(id){[['Sp','sp'],['Sc','scarf']].forEach(([suf,key])=>{const el=$(id+suf);el.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;blip();el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));save()}})}
-function welcome(){modal(`${POSTCARD}<h2 class="big">Kelpwick Cove</h2><p>A snowy little harbour town full of penguins, a cocoa shack, a hat stall, and at least one crow up to no good.</p>
+function welcome(){modal(`${POSTCARD}<h2 class="big">Penny Place</h2><p>A snowy little harbour town full of penguins, a cocoa shack, a hat stall, and at least one crow up to no good.</p>
   <p class="label"><label for="wName">Your penguin's name</label></p><input type="text" id="wName" maxlength="14" value="${esc(S.name||'Penguin'+(100+Math.floor(Math.random()*900)))}">
   ${pickers('w')}<button class="btn primary" id="wGo">Paddle in</button>`,true);
   bindPick('w');const go_=()=>{audioInit();S.name=($('wName').value.trim()||'Penguin').slice(0,14);S.named=true;closeModal();save();updateHUD();setTimeout(buzz,2200)};
@@ -1119,7 +1119,7 @@ const DANCES=['Bounce','Sway','Spin'];
 function startDance(){if(mode!=='walk')return;P.sit=null;P.tx=P.x;P.ty=P.y;P.ds=((P.ds||0)%3)+1;P.dance=8;P.bubble=`♪ ${DANCES[P.ds-1]}! ♫`;P.bt=2.5;netSay('♪ ♫');sendPresence(true);sfx.dance()}
 $('bDance').onclick=()=>startDance();
 document.addEventListener('keydown',e=>{if((e.key==='d'||e.key==='D')&&!busy()&&document.activeElement!==$('chat')&&!decor)startDance()});
-function openBottles(){const SH=[['ferry','The Kelpwick Ferry','Captain Nell built this one from matchsticks. The tiny lifebuoy really spins.'],['tall','The Northern Star','A three-masted tall ship. Legend says it once sailed all the way round the island in a single afternoon.'],['crow','Grackle\'s Getaway','Confiscated after Mission 3. The sail still has a monocle painted on it.']];
+function openBottles(){const SH=[['ferry','The Penny Place Ferry','Captain Nell built this one from matchsticks. The tiny lifebuoy really spins.'],['tall','The Northern Star','A three-masted tall ship. Legend says it once sailed all the way round the island in a single afternoon.'],['crow','Grackle\'s Getaway','Confiscated after Mission 3. The sail still has a monocle painted on it.']];
   modal(`<h2>Ships in bottles</h2><canvas id="bCv" width="1120" height="560" style="width:100%;display:block;border-radius:14px;cursor:pointer" aria-label="Three ships in bottles. Tap one to look closer."></canvas>
   <div class="tabs" id="bTabs" style="justify-content:center;margin-top:.8em"><button class="tab" data-i="-1" aria-pressed="true">All three</button>${SH.map((x,i)=>`<button class="tab" data-i="${i}">${x[1]}</button>`).join('')}</div><p id="bCap" class="msg">Tap a bottle to zoom in.</p>`);
   $('modal').firstElementChild.classList.add('wide');
@@ -1334,7 +1334,7 @@ function nell(){say('Captain Nell',S.flags.beacon?'Beacon\'s burning bright, mat
   [{label:'Use the telescope',fn:openScope},{label:'Any stories?',fn:()=>say('Captain Nell',['Once saw a whale wearing a scarf. Swear on my hat.','That ferry captain still owes me a sandwich.','A crow tried to steal my lens once. Got a faceful of seagull for it.'][Math.floor(Math.random()*3)])},{label:'Bye'}])}
 function dj(){say('DJ Coral','Welcome to the Glow Hall! Pick a track and get those flippers moving.',[...['shuffle','kelp','frost'].map(k=>({label:SONGS[k].n,fn:()=>{S.track=k;save();toast(`Now playing: ${SONGS[k].n}`);if(!S.music)toast('Turn on music (note button) to hear it')}})),{label:'Dance!',fn:()=>{P.dance=8;netSay('♪ ♫')}}])}
 function openScope(){modal(`<h2>Telescope</h2><canvas id="scope" width="360" height="220" style="width:100%;display:block;border-radius:110px/80px;background:#2c587a" aria-label="Telescope view"></canvas><p id="scopeTxt" class="label" style="text-align:center"></p><div class="row" style="justify-content:center"><button class="btn primary" id="scopeNext">Look somewhere else</button></div>`);
-  const c=$('scope'),g=c.getContext('2d');const V=[['whale','A whale tail waves at you from the deep. Hello, whale!'],['ferry','The Kelpwick Ferry chugs in with a fresh load of supplies.'],['berg','An iceberg drifts by with three seals napping on top.'],['grackle',S.m3>=5?'Professor Grackle sits on a raft in a tiny net, sulking.':'A black sail on the horizon. Is that… a crow with a monocle?']];
+  const c=$('scope'),g=c.getContext('2d');const V=[['whale','A whale tail waves at you from the deep. Hello, whale!'],['ferry','The Penny Place Ferry chugs in with a fresh load of supplies.'],['berg','An iceberg drifts by with three seals napping on top.'],['grackle',S.m3>=5?'Professor Grackle sits on a raft in a tiny net, sulking.':'A black sail on the horizon. Is that… a crow with a monocle?']];
   let v=Math.floor(Math.random()*V.length),t0=performance.now();const pick=()=>{v=(v+1)%V.length;t0=performance.now();$('scopeTxt').textContent=V[v][1]};$('scopeNext').onclick=pick;$('scopeTxt').textContent=V[v][1];
   const loop=now=>{if(!document.body.contains(c)||$('modal').hidden)return;const t=(now-t0)/1000,X=360*(1-((t*.12)%1.2));const sky=g.createLinearGradient(0,0,0,110);sky.addColorStop(0,'#7ea6c8');sky.addColorStop(1,'#e3edf5');g.fillStyle=sky;g.fillRect(0,0,360,110);g.fillStyle='#2c587a';g.fillRect(0,110,360,110);
     g.strokeStyle='rgba(200,230,255,.4)';for(let i=0;i<8;i++){g.beginPath();g.moveTo((i*50+t*20)%400-20,130+i*10);g.lineTo((i*50+t*20)%400+10,130+i*10);g.stroke()}const k=V[v][0];
@@ -1422,7 +1422,7 @@ $('bLog').onclick=()=>{const el=$('log');el.hidden=!el.hidden;$('bLog').setAttri
 cv.addEventListener('pointerdown',e=>{if(!S.pet||busy()||mode!=='walk')return;const[mx,my]=toLocal(e);if(Math.hypot(mx-PETR.x,my-(PETR.y-12))<22){e.stopImmediatePropagation();patPet()}},true);
 cv.addEventListener('pointerdown',e=>{if(room!=='hall'||busy()||mode!=='walk')return;const[mx,my]=toLocal(e);if(my>=370&&my<=570&&mx>=160&&mx<=800&&!hitAt(mx,my)){P.pending=()=>{P.dance=6;netSay('♪ ♫')}}});
 setInterval(()=>{petTick();save()},30000);
-setTimeout(()=>{petTick();if(S.pet){PETR.x=P.x-40;PETR.y=P.y}if(PARTY&&S.named)toast('The Frostlight Festival is on! Find the gift under the tree at Glassy Lake.');titleCard={n:ROOMS[room].name,t:T};chatLog('','Welcome to Kelpwick Cove!')},600);
+setTimeout(()=>{petTick();if(S.pet){PETR.x=P.x-40;PETR.y=P.y}if(PARTY&&S.named)toast('The Frostlight Festival is on! Find the gift under the tree at Glassy Lake.');titleCard={n:ROOMS[room].name,t:T};chatLog('','Welcome to Penny Place!')},600);
 ROOMS.pond.things.unshift({label:'Festival gift',box:[60,270,110,140],at:[170,430],show:()=>PARTY,act:()=>{if(S.owned.includes('crown'))return say('You','The Frostlight tree twinkles. You already opened your gift.');S.owned.push('crown');S.hat='crown';save();coinSfx();say('You','A gift tag reads "Happy Frostlight!" Inside: a Snowflake crown, only around during the festival. It\'s on your head now.')}});
 
 let KS=1,KSready=false;
@@ -1455,7 +1455,7 @@ async function flushCloud(){if(!ACCOUNT||!cloudD||cloudBusy)return;const body=JS
 setInterval(flushCloud,8000);document.addEventListener('visibilitychange',()=>{if(document.hidden){save();flushCloud()}});
 
 function showTitle(){inGame=false;const local=loadSave();
-  modal(`${POSTCARD}<h2 class="big">Kelpwick Cove</h2><p>A cosy island of penguins, cocoa and secret missions. ${window.claude?'Save online to keep your penguin, coins and cabin safe and play with friends.':'Your penguin, coins and cabin are saved in this browser.'}</p>
+  modal(`${POSTCARD}<h2 class="big">Penny Place</h2><p>A cosy island of penguins, cocoa and secret missions. ${window.claude?'Save online to keep your penguin, coins and cabin safe and play with friends.':'Your penguin, coins and cabin are saved in this browser.'}</p>
   <div class="row">${window.claude?'<button class="btn primary" id="tLogin">Save my progress online</button>':''}<button class="btn${window.claude?'':' primary'}" id="tGuest">${local&&local.named?`Continue as ${esc(local.name)}`:(window.claude?'Play as a guest':'Play')}</button></div>
   <p class="label" id="tMsg">${window.claude?'Guest saves stay on this device only.':''}</p>`,true);
   if($('tLogin'))$('tLogin').onclick=doLogin;$('tGuest').onclick=()=>{ACCOUNT=null;const l=loadSave();S=l||fresh();enterGame('guest')}}
@@ -1483,7 +1483,7 @@ function renderTut(){const el=$('tut');S.tut=S.tut||{};const done=TUT.filter(([k
   $('tutT').onclick=()=>{tutOpen=!tutOpen;renderTut()}}
 function tutDone(k){if(!inGame)return;S.tut=S.tut||{};if(S.tut[k]||S.tut._claimed)return;S.tut[k]=1;const t=TUT.find(x=>x[0]===k);S.coins+=25;sfx.done();updateHUD();toast(`Starter task done: ${t[1].replace(/ \(.*\)/,'')}  +25 coins`);
   if(TUT.every(([x])=>S.tut[x])){S.tut._claimed=1;if(!S.owned.includes('bobble'))S.owned.push('bobble');give('pin');S.coins+=100;updateHUD();
-    setTimeout(()=>seq('Juniper',['You did every starter task! You\'re a proper Kelpwick local now, {name}.','Here: a Welcome bobble hat, a Local pin, and 100 bonus coins. See you at the Glow Hall!'],()=>{S.hat='bobble';save()},'Thanks!'),1200)}
+    setTimeout(()=>seq('Juniper',['You did every starter task! You\'re a proper Penny Place local now, {name}.','Here: a Welcome bobble hat, a Local pin, and 100 bonus coins. See you at the Glow Hall!'],()=>{S.hat='bobble';save()},'Thanks!'),1200)}
   save();renderTut()}
 
 /* ---------- players online ---------- */
@@ -1619,7 +1619,7 @@ function drawCity(){
   ctx.fillStyle='#2a2f3a';ctx.fillRect(404,10,6,100);ctx.fillRect(550,10,6,100);ctx.fillStyle=INK;rr(392,14,176,74,10);ctx.fill();ctx.fillStyle='#0d1a2a';rr(398,20,164,62,6);ctx.fill();
   const online=(ROOMCAP?remotes.size+1:1),slides=['WELCOME TO CITY CENTER',`${online} PENGUIN${online>1?'S':''} ONLINE`,PARTY?'FROSTLIGHT FESTIVAL IS ON!':'SKATE · SHOP · HANG OUT',`GLOW HALL: ${SONGS[S.track||'shuffle'].n.toUpperCase()}`,'SHIFT+CLICK = SNOWBALL!'];
   const si=Math.floor(Math.max(0,T)/3.5)%slides.length;ctx.save();ctx.beginPath();ctx.rect(398,20,164,62);ctx.clip();ctx.fillStyle=`hsl(${(T*30)%360},70%,22%)`;ctx.fillRect(398,20,164,62);
-  ctx.font='400 13px Sniglet, system-ui';ctx.textAlign='center';ctx.fillStyle='#ffe3a3';ctx.fillText('KELPWICK LIVE',480,40);ctx.fillStyle='#7affd9';ctx.font='400 '+(slides[si].length>20?11:13)+'px Sniglet, system-ui';ctx.fillText(slides[si],480,64);ctx.textAlign='left';
+  ctx.font='400 13px Sniglet, system-ui';ctx.textAlign='center';ctx.fillStyle='#ffe3a3';ctx.fillText('PENNY PLACE LIVE',480,40);ctx.fillStyle='#7affd9';ctx.font='400 '+(slides[si].length>20?11:13)+'px Sniglet, system-ui';ctx.fillText(slides[si],480,64);ctx.textAlign='left';
   ctx.fillStyle='rgba(255,255,255,.05)';for(let y=20;y<82;y+=3)ctx.fillRect(398,y,164,1);ctx.restore();roofSnow([392,14,568,14]);
   STORES.forEach(drawStore);
   for(let r=0;r<12;r++)for(let c=0;c<26;c++){const x=c*40-((r%2)*20),y=330+r*24;ctx.fillStyle=(c*7+r*3)%5===0?'#b9b4c6':(c+r)%2?'#cfcadb':'#c4bfd2';rr(x+1,y+1,38,22,5);ctx.fill()}
@@ -1651,7 +1651,7 @@ ROOMS.city={name:'City Center',walk:[30,930,345,585],draw:drawCity,
     {label:'Hot cider cart',box:[860,296,84,80],at:[860,400],act:()=>say('Fizz','Hot apple cider! Three coins, warms you right down to the flippers.',[{label:'Buy cider (3 coins)',fn:()=>{if(held)return say('Fizz','Finish the one you\'ve got first!');if(S.coins<3)return say('Fizz','Three coins, friend.');S.coins-=3;held={k:'cider',t:0};sfx.register();sfx.pour();updateHUD();save();tutDone('drink');coinSfx()}},{label:'Bye'}])},
     {label:'Bench',box:[286,540,88,40],at:[330,580],act:()=>{P.x=P.tx=330;P.y=P.ty=578;sfx.poof();P.sit={h:18};P.bubble='nice spot';P.bt=2}},
     {label:'Bench',box:[836,405,88,40],at:[880,445],act:()=>{P.x=P.tx=880;P.y=P.ty=443;sfx.poof();P.sit={h:18};P.bubble='ahh';P.bt=2}},
-    {label:'Kelpwick Live screen',box:[392,10,176,80],at:[480,370],act:()=>say('You','The big screen flicks between island news, who\'s online, and a reminder that snowballs are always in season.')}]};
+    {label:'Penny Place Live screen',box:[392,10,176,80],at:[480,370],act:()=>say('You','The big screen flicks between island news, who\'s online, and a reminder that snowballs are always in season.')}]};
 SPAWN.city=[480,470];
 bots.push(...[['Nova','city',380,430,'gentoo','party','#ff6ad5'],['Bramble','city',760,560,'emperor','chef','#e0a63a'],['Kit','city',640,470,'adelie','beanie','#4a90d9'],['Sol','city',880,440,'rockhopper','flowerc','#ffd068'],['Maple','city',300,520,'chinstrap','wizard','#8a4fbf']]
   .map(([name,rm,x,y,sp,hat,scarf])=>({name,room:rm,x,y,tx:x,ty:y,sp,scarf,hat,dir:1,moving:false,wait:Math.random()*3,bubble:'',bt:0,talk:3+Math.random()*6})));
@@ -2077,7 +2077,7 @@ function openPartner(){if(!S.partner)return openPartnerMaker(false);const p=S.pa
   $('paDate').onclick=openDates;$('paHold').onclick=()=>{S.hold=!S.hold;save();closeModal();if(S.hold){hearts(PR.x,PR.y-70,4);sfx.squeak();pSay('♥')}};
   $('paChat').onclick=()=>{closeModal();pSay(pLine());addLove(1)};$('paCud').onclick=()=>{closeModal();startCuddle()};$('paHug').onclick=()=>{closeModal();PR.x=P.x-P.dir*26;hearts((P.x+PR.x)/2,P.y-80,8);sfx.squeak();pSay(['aww ♥','best hug ever','*squeeze*'][Math.floor(Math.random()*3)]);addLove(2)};
   $('paEdit').onclick=()=>openPartnerMaker(true);
-  $('paBye').onclick=()=>{$('paMsg').innerHTML='Are you sure? <button class="btn" id="paYes" style="margin:0 .4em">Yes, break up</button><button class="btn" id="paNo" style="margin:0">No</button>';$('paYes').onclick=()=>{const n=p.name;S.partner=null;S.hold=false;save();closeModal();sendPresence(true);toast(`You and ${n} went your separate ways.`)};$('paNo').onclick=openPartner};
+  $('paBye').onclick=()=>{$('paMsg').innerHTML='Are you sure? <button class="btn" id="paYes" style="margin:0 .4em">Yes, break up</button><button class="btn" id="paNo" style="margin:0">No</button>';$('paYes').onclick=()=>{const n=p.name;S.partner=null;S.hold=false;try{if(DATE)endDate(false)}catch(e){}try{if(typeof DATE_LINGER!=='undefined')DATE_LINGER=null;if(COMP&&COMP.name===n)COMP=null}catch(e){}save();closeModal();sendPresence(true);toast(`You and ${n} went your separate ways.`)};$('paNo').onclick=openPartner};
   $('mBody').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;const G=GIFTS.find(x=>x[0]===b.dataset.g);if(S.coins<G[2]){$('paMsg').textContent=`You need ${G[2]-S.coins} more coins.`;return}S.coins-=G[2];updateHUD();addLove(G[3]);sfx.register();closeModal();hearts(PR.x,PR.y-70,8);
     pSay({cocoa:'cocoa?! you know me so well',flowers:'flowers! they\'re beautiful ♥',scarf:'you knitted this?? i\'m never taking it off',star:'a wish star… i wish for more days like this'}[G[0]]);if(G[0]==='scarf'){S.partner.scarf='#ff6ad5';save()}}}
 function openDates(){modal(`<h2>Where should we go?</h2>${DATES.map(([k,n,r,d])=>`<div class="item"><div style="flex:1"><b>${n}</b><small>${esc(ROOMS[r].name)} · ${d}</small></div><button class="btn primary" data-d="${k}" style="margin:0">Go</button></div>`).join('')}`);
@@ -2108,7 +2108,7 @@ const _pickRoom=room;
 
 $('bLove').onclick=()=>{sfx.pop();openPartner()};
 
-/* ================= v16: friendships & Kelpwick Stories ================= */
+/* ================= v16: friendships & Penny Place Stories ================= */
 let COMP=null;const comp=()=>COMP||S.partner;
 const TH=[10,30,50,70,85];
 const STORY={
@@ -2607,7 +2607,7 @@ function anim3(now){const pg=V3.peng;if(!pg)return;const a=P.act;if(V3.sit&&V3.s
 const FDESC={chair:'A squashy armchair with a mustard cushion. Made for reading by the fire.',sofa:'Room for two penguins and a pet. Extremely flop-able.',bed:'A quilted bed with fluffy pillows. Naps guaranteed.',shelf:'Six colourful shelves of books to read on snowy days.',
   desk:'A writing desk with a glowing laptop. Write posts, earn coins.',radio:'A shell-shaped radio that plays a happy little tune.',tank:'Three friendly fish and some swaying kelp.',table:'A round table with a mug of cocoa that never goes cold.',
   plant:'A leafy fern. Water it and watch it grow.',lamp:'A tall lamp with a warm glow. Click to switch on.',globe:'Shake it and watch the snow swirl.',ftree:'A little festival tree with twinkly baubles.',rugr:'A round rug in warm sunset rings.',rugs:'A striped runner rug for hallways and nooks.',
-  painting:'A painting of Kelpwick Cove at sunset.',clock:'Tells the real time. Mostly says "cocoa time".',fairy:'A string of twinkly fairy lights.',shelfw:'A little wall shelf with three potted plants.',photo:'Framed photos of good times.',
+  painting:'A painting of Penny Place at sunset.',clock:'Tells the real time. Mostly says "cocoa time".',fairy:'A string of twinkly fairy lights.',shelfw:'A little wall shelf with three potted plants.',photo:'Framed photos of good times.',
   cbar:'A marble-topped coffee bar. Put the machine and grinder on top!',espresso:'Brews espresso, lattes, mochas and flat whites in the mug you choose.',grinder:'Grinds fresh beans. Smells amazing.',cafeset:'A checked café table for two.',beans:'Two sacks of fresh coffee beans.',mugrack:'Four hanging mugs for every mood.',cmenu:'A chalkboard café menu for your wall.',
   stove:'Cook pancakes, fish soup, cookies or kelp salad.',fridge:'A mint fridge full of snacks and one mysterious jelly.',sink:'Wash the dishes with lots of bubbles.',kcounter:'A kitchen counter with a cutting board and fruit bowl.',dtable:'A dining table for two, with a candle.',
   shower:'A glass shower for a squeaky-clean penguin.',tub:'A bubble bath with a rubber duck.',vanity:'A vanity with a mirror. Brush your beak!'};
@@ -2759,7 +2759,7 @@ ROOM3.city=function(g,M){W3.scene.fog=new THREE.Fog('#c9d6e6',45,120);sky3(g,'#2
     if(i===3){b.add(box(.6,1,.6,'#e5484d',Wd/2+.5,.5,1.6));b.add(cyl(.3,.3,.6,'#e5484d',Wd/2+.5,1.05,1.6));b.children.slice(-1)[0].rotation.x=Math.PI/2}});
   const jb=new THREE.Group();jb.position.set(0,0,-8.5);g.add(jb);for(const s of[-1,1])jb.add(cyl(.12,.12,7.5,'#2a2f3a',s*1.8,3.75,0));jb.add(box(4.6,2,.3,'#12141c',0,7.2,0));
   const scr=document.createElement('canvas');scr.width=256;scr.height=110;const stex=new THREE.CanvasTexture(scr);stex.encoding=THREE.sRGBEncoding;const sm=new THREE.Mesh(new THREE.PlaneGeometry(4.2,1.7),new THREE.MeshBasicMaterial({map:stex}));sm.position.set(0,7.2,.16);jb.add(sm);snowCap3(jb,4.6,.3,0,8.3,0);
-  W3.screens.push({tex:stex,draw:()=>{const c=scr.getContext('2d'),online=ROOMCAP?remotes.size+1:1,sl=['WELCOME TO CITY CENTER',`${online} PENGUIN${online>1?'S':''} ONLINE`,PARTY?'FROSTLIGHT FESTIVAL!':'SKATE · SHOP · HANG OUT','SHIFT+CLICK = SNOWBALL!'];c.fillStyle=`hsl(${(T*30)%360},70%,20%)`;c.fillRect(0,0,256,110);c.textAlign='center';c.fillStyle='#ffe3a3';c.font='400 20px Sniglet, sans-serif';c.fillText('KELPWICK LIVE',128,36);c.fillStyle='#7affd9';c.font='400 17px Sniglet, sans-serif';c.fillText(sl[Math.floor(T/3.5)%sl.length],128,76)}});
+  W3.screens.push({tex:stex,draw:()=>{const c=scr.getContext('2d'),online=ROOMCAP?remotes.size+1:1,sl=['WELCOME TO CITY CENTER',`${online} PENGUIN${online>1?'S':''} ONLINE`,PARTY?'FROSTLIGHT FESTIVAL!':'SKATE · SHOP · HANG OUT','SHIFT+CLICK = SNOWBALL!'];c.fillStyle=`hsl(${(T*30)%360},70%,20%)`;c.fillRect(0,0,256,110);c.textAlign='center';c.fillStyle='#ffe3a3';c.font='400 20px Sniglet, sans-serif';c.fillText('PENNY PLACE LIVE',128,36);c.fillStyle='#7affd9';c.font='400 17px Sniglet, sans-serif';c.fillText(sl[Math.floor(T/3.5)%sl.length],128,76)}});
   const fx=M.X(150),fz=M.Z(470);const fo=new THREE.Group();fo.position.set(fx,0,fz);g.add(fo);fo.add(cyl(2.3,2.4,.6,'#8d8f9e',0,.3,0));fo.add(cyl(2,2,.62,'#5f8fc0',0,.32,0,{roughness:.2,metalness:.2}));fo.add(cyl(.3,.35,1.6,'#a3a6b4',0,1.4,0));
   fo.add(sph(.8,'#cfe6f7',0,2.9,0,1,1,1,{transparent:true,opacity:.45,roughness:.05}));const st2=makePeng3D({sp:'emperor',scarf:'#e0a63a'});st2.scale.setScalar(.38);st2.position.y=2.25;fo.add(st2);
   const sp=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(60*3),3)),new THREE.PointsMaterial({color:0xcfe8ff,size:.12,transparent:true,opacity:.8}));fo.add(sp);sp.userData.fn=(o,t)=>{const a=o.geometry.attributes.position;for(let i=0;i<60;i++){const p=(t*.6+i/60)%1,an=i*2.4;a.setXYZ(i,Math.cos(an)*(.4+p*1.6),2+Math.sin(p*Math.PI)*1.2-p*1.4,Math.sin(an)*(.4+p*1.6))}a.needsUpdate=true};W3.anim.push(sp);
@@ -3728,12 +3728,12 @@ function phHeader(t){return`<div class="ph-head"><button class="ph-back" data-go
 function phRender(app){const sc=$('phScreen');let h=phStatus();
   if(app==='home'){h+=`<div class="ph-wall"><div class="ph-clock">${phTime()}</div><div class="ph-date">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</div>
     <div class="ph-widget"><small>Current objective</small><b>${esc(curObj())}</b></div><div class="ph-grid">${PH_APPS.map(([k,n,c,g])=>`<button class="ph-app" data-go="${k}" aria-label="${n}"><i style="background:linear-gradient(145deg,${shade(c,.25)},${c})">${g}</i><span>${n}</span>${k==='msg'&&S.flags.unread?'<em>1</em>':''}</button>`).join('')}</div></div>`}
-  else if(app==='msg'){h+=phHeader('Messages')+`<div class="ph-body ph-chat">${(S.log.length?S.log.slice(-25):['No messages yet. Explore the island!']).map(m=>{const i=m.indexOf(':');const who=i>0&&i<28?m.slice(0,i):'Kelpwick Cove';const txt=i>0&&i<28?m.slice(i+1).trim():m;
+  else if(app==='msg'){h+=phHeader('Messages')+`<div class="ph-body ph-chat">${(S.log.length?S.log.slice(-25):['No messages yet. Explore the island!']).map(m=>{const i=m.indexOf(':');const who=i>0&&i<28?m.slice(0,i):'Penny Place';const txt=i>0&&i<28?m.slice(i+1).trim():m;
       return`<div class="ph-bub"><i style="background:${who.includes('Marlowe')?'#8e9bb0':who.includes('Gunther')?'#a8743f':who.includes('Pike')?'#2a303c':'#4a90d9'}">${esc(who[0]||'K')}</i><div><b>${esc(who)}</b><p>${esc(txt)}</p></div></div>`}).join('')}</div>`}
   else if(app==='mis'){const ms=[['1','The Silent Foghorn',S.stage>=6?'done':S.stage>=1?'active':'new'],['2','The Great Cocoa Caper',S.m2>=8?'done':S.m2>=1?'active':'locked'],['3','Static on the Line',S.m3>=6?'done':S.m3>=1?'active':'locked']];
     h+=phHeader('Missions')+`<div class="ph-body"><div class="ph-card hot"><small>Now</small><b>${esc(curObj())}</b></div>${S.m2===4?'<button class="ph-btn" data-act="dec">Open decoder wheel</button>':''}${S.m3===3?'<button class="ph-btn" data-act="tr">Open signal tracer</button>':''}
       ${ms.map(([n,t,st])=>`<div class="ph-card ${st}"><small>Mission ${n} · ${st==='done'?'Complete ✓':st==='active'?'In progress':st==='new'?'New!':'Locked'}</small><b>${t}</b></div>`).join('')}
-      <div class="ph-card"><small>Kelpwick Stories</small>${friendsHtml()}</div></div>`}
+      <div class="ph-card"><small>Penny Place Stories</small>${friendsHtml()}</div></div>`}
   else if(app==='fri'){h+=phHeader('Friends')+`<div class="ph-body">${friendsHtml()}<button class="ph-btn" data-act="players">Who's online</button></div>`}
   else if(app==='cam'){h+=phHeader('Camera')+`<div class="ph-body ph-cam"><div class="ph-view"><canvas id="phView" width="240" height="150"></canvas><div class="ph-flash" id="phFlash"></div></div><button class="ph-shutter" data-act="snap" aria-label="Take photo"></button><div class="ph-roll">${PHOTOS.slice(-6).reverse().map(u=>`<img src="${u}" alt="Photo">`).join('')||'<small>Your photos appear here</small>'}</div></div>`}
   else if(app==='mus'){h+=phHeader('Music')+`<div class="ph-body"><div class="ph-card hot"><small>Now playing</small><b>${esc((SONGS[curSong()]||{}).n||'Island tunes')}</b><div class="ph-eq">${'<i></i>'.repeat(7)}</div></div><button class="ph-btn" data-act="mus">${S.music?'Pause music':'Play music'}</button><button class="ph-btn" data-act="snd">${S.snd?'Mute all sound':'Turn sound on'}</button></div>`}
@@ -3965,7 +3965,7 @@ function WM_cabinOut(){const g=V3.roomG;if(!g)return;const dg=new THREE.Group();
   if(V3.backG)V3.backG.traverse(n=>{const p=n.isMesh&&n.geometry&&n.geometry.parameters;if(p&&n.geometry.type==='PlaneGeometry'&&Math.abs(p.width-4.2)<.01&&Math.abs(p.height-3.2)<.01){const m=n.material,t=WM_winTex();m.map=t;m.color&&m.color.set('#ffffff');if(m.emissive){m.emissive.set('#ffffff');m.emissiveMap=t;m.emissiveIntensity=.45}m.needsUpdate=true}})}
 const _WM_decor3D=decor3D;decor3D=function(){_WM_decor3D();try{WM_cabinOut()}catch(e){console.warn('cabin scenery failed',e)}};
 
-/* ================= ST2: Bureau Missions 4 & 5, new Kelpwick Stories, Daily Tasks, Journal ================= */
+/* ================= ST2: Bureau Missions 4 & 5, new Penny Place Stories, Daily Tasks, Journal ================= */
 /* All state lives in S.st2 (created lazily by ST2(), so old saves and fresh saves both work). */
 function ST2(){const s=S.st2||(S.st2={});if(!s.v){Object.assign(s,{v:1,m4:0,m5:0,f:{},arcs:{},daily:null,streak:0,lastFull:'',best:0,tasksDone:0})}s.f=s.f||{};s.arcs=s.arcs||{};return s}
 function ST2_s(n,o){try{return !!R(n,o||{v:.4})}catch(e){return false}}
@@ -4028,7 +4028,7 @@ Object.assign(ITEMS,{
   magnifier:['Bureau magnifier','Standard issue. Makes clues look bigger and crows look nervous.'],
   ptags:['Parcel tags','Torn tags in Grackle\'s loopy handwriting. Plot his route on your Shellphone.'],
   parcels:['Sack of parcels','Forty-one missing parcels. Take them back to Quill at Post & Parcel.'],
-  gparcel:['Parcel for Grackle','"To Professor Grackle, from everyone at Kelpwick Cove." Deliver it to the Lighthouse Lamp Room.'],
+  gparcel:['Parcel for Grackle','"To Professor Grackle, from everyone at Penny Place." Deliver it to the Lighthouse Lamp Room.'],
   stamp:['Golden Stamp','Mission 4: Return to Sender. Every parcel delivered, even the hard ones.'],
   gauge:['Snow gauge','Bureau gadget. Scoop snow into it and it beeps out a reading.'],
   flake:['Snowflake Star','Mission 5: Snow Day Forever. Awarded for keeping the snow outdoors where it belongs.'],
@@ -4039,7 +4039,7 @@ Object.assign(ITEMS,{
   lyric1:['Lyric page 1','"The lighthouse hums a sleepy tune…" For Wynn at the Ski Lodge.'],
   lyric2:['Lyric page 2','"…the ferry bobs beneath the moon…" For Wynn at the Ski Lodge.'],
   lyric3:['Lyric page 3','"…and every road leads back to you." For Wynn at the Ski Lodge.'],
-  cookbook:['Juno\'s cookbook','"Kelpwick Kitchen" by Juno. Signed: "To my first taste-tester!"']});
+  cookbook:['Juno\'s cookbook','"Penny Place Kitchen" by Juno. Signed: "To my first taste-tester!"']});
 HATS.sleuth={n:'Parcel Sleuth cap',p:null};HATS.goggles={n:'Ice-boat goggles',p:null};
 HATWHERE.sleuth='Finish Mission 4';HATWHERE.goggles='Finish Otto\'s story';
 const _ST2_drawHat=drawHat;
@@ -4237,7 +4237,7 @@ function st2Sort(){const st=ST2();if(st.m4!==7)return;let selP=null,left=ST2_PAR
       $('st2Sm').textContent=left?`${left} parcels to go`:'All sorted!';if(!left){done=true;coinSfx();setTimeout(()=>{closeModal();st2SortDone()},900)}}
     else{ST2_tone(150,.18,{type:'square',v:.04});w.classList.remove('st2-shake');void w.offsetWidth;w.classList.add('st2-shake');$('st2Sm').textContent=`Hmm, ${w.dataset.w} wouldn't need that.`}}}
 function st2SortDone(){take('parcels');give('gparcel');addLog('Quill: every parcel is sorted. One more, from the whole cove, is addressed to Professor Grackle.');st2M4(8);
-  seq('Quill',['Every parcel back where it belongs! You\'re a natural sorter, agent.','Hm? There\'s one left. No stamp, very wobbly handwriting… "To Professor Grackle, the Lighthouse Lamp Room. From: everyone at Kelpwick Cove."','Word gets around. Gunther heard about the parcels and started a collection. Would you deliver it?'],null,'Deliver it')}
+  seq('Quill',['Every parcel back where it belongs! You\'re a natural sorter, agent.','Hm? There\'s one left. No stamp, very wobbly handwriting… "To Professor Grackle, the Lighthouse Lamp Room. From: everyone at Penny Place."','Word gets around. Gunther heard about the parcels and started a collection. Would you deliver it?'],null,'Deliver it')}
 
 /* ================= Mission 5: Snow Day Forever ================= */
 const ST2_SAMPLES={s1:['cafe','the Cocoa Shack','Snowfall',5],s2:['hall','the Glow Hall','Blizzard',4],s3:['arcade','the Pebble Arcade','Frost',3]};
@@ -4312,7 +4312,7 @@ marlowe2=function(){const st=ST2(),D='Director Marlowe';if(S.m3<6)return _ST2_ma
     ()=>{give('flake');st.f.snowmach=1;S.furn.push({k:'snowmach',x:760,y:520,o:0});earn(400);addLog('Mission 5 complete: Snow Day Forever. A tamed snow machine is waiting in your cabin.');st2M5(8);st2Card('❄','Mission 5 complete!','Tamed snow machine + 400 coins')},'Salute');
   say(D,'Field Agent {name}. Five cases closed, and the island has never been cosier. I\'ll call if anything comes up.')};
 
-/* ================= New Kelpwick Stories (friend arcs) ================= */
+/* ================= New Penny Place Stories (friend arcs) ================= */
 const ST2_ARCS={
   Otto:{title:'Otto\'s Ice Boat',th:[4,20,35,50],done:'We built an ice boat together and crossed Glassy Lake!',
     confess:['Hey, um… can I say something?','Building the boat with you was the best part. Not the boat. You.','Would you want to be together? Like, officially?'],ch:[
@@ -4342,7 +4342,7 @@ const ST2_ARCS={
     {ask:['Disaster. I left my lyric notebook open on the lodge porch and the wind took three pages.','One fluttered toward Lantern Hill, one toward the Boardwalk and one toward the Lighthouse.','Could you find them? They\'re a little embarrassing. Please don\'t read them. Okay, you can read them.'],items:['lyric1','lyric2','lyric3'],wait:'Three lyric pages: Lantern Hill, the Boardwalk and the Lighthouse.',
       done:['All three! You read them, didn\'t you? …It\'s okay. I\'m glad it was you.','Now I just need a chorus.']},
     {lines:['I\'ve got the verses. But the chorus is the part everyone remembers.','Help me pick the line?'],ask:'Which chorus line?',store:'line',
-      opts:[['"The fog rolls out and you roll in"','Ooh. That gave me goosebumps. Under my feathers.',9],['"Cocoa warm while the snow comes down"','Cosy. Very Kelpwick. I love it.',8],['"Waddle on, waddle on, waddle on home"','It\'s SO catchy. It\'s already stuck in my head. Thank you, I think.',7]]},
+      opts:[['"The fog rolls out and you roll in"','Ooh. That gave me goosebumps. Under my feathers.',9],['"Cocoa warm while the snow comes down"','Cosy. Very Penny Place. I love it.',8],['"Waddle on, waddle on, waddle on home"','It\'s SO catchy. It\'s already stuck in my head. Thank you, I think.',7]]},
     {visit:['hall',480,470],invite:['The Glow Hall open mic is tonight. I\'m… actually going to play.','Will you be there? Front row? I\'ll look for you.'],
       lines:a=>['You came! Okay. Okay okay okay. Here goes.',`♪ …${a.line||'la la la'}… ♪`,'*The whole Glow Hall claps along. Somebody whistles. DJ Coral flicks the lights in time.*','I finished a song. A WHOLE song. In front of people!','I want you to have my old guitar. I\'ve got a new one now, and this one should live somewhere it\'ll be played.'],
       before:b=>{[392,494,587,494,440,392,330,392].forEach((n,i)=>ST2_tone(n,.4,{type:'triangle',v:.05,at:.3+i*.28}));for(const x of bots)if(x.room==='hall'&&x!==b)setTimeout(()=>botSay(x,['woo!!','encore!','*claps*','so good!'][Math.floor(Math.random()*4)]),2200+Math.random()*1500)},
@@ -4469,7 +4469,7 @@ function st2Missions(){const st=ST2();return[['1','The Silent Foghorn',S.stage>=
 const ST2_STL={done:'Complete ✓',active:'In progress',new:'New!',locked:'Locked'};
 function st2Ph(app){const sc=$('phScreen'),st=ST2();let h=phStatus();
   if(app==='mis'){h+=phHeader('Missions')+`<div class="ph-body"><div class="ph-card hot"><small>Now</small><b>${esc(curObj())}</b></div>${S.m2===4?'<button class="ph-btn" data-act="dec">Open decoder wheel</button>':''}${S.m3===3?'<button class="ph-btn" data-act="tr">Open signal tracer</button>':''}${st.m4===5?'<button class="ph-btn" data-act="st2route">Open route plotter</button>':''}
-    ${st2Missions().map(([n,t,s])=>`<div class="ph-card ${s}"><small>Mission ${n} · ${ST2_STL[s]}</small><b>${t}</b></div>`).join('')}<div class="ph-card"><small>Kelpwick Stories</small>${friendsHtml()}</div></div>`}
+    ${st2Missions().map(([n,t,s])=>`<div class="ph-card ${s}"><small>Mission ${n} · ${ST2_STL[s]}</small><b>${t}</b></div>`).join('')}<div class="ph-card"><small>Penny Place Stories</small>${friendsHtml()}</div></div>`}
   else if(app==='day'){const d=st2Daily(),n=d.list.filter(k=>d.done[k]).length,stk=st2Streak(),now=new Date(),mid=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),hrs=Math.floor((mid-now)/3600000),mins=Math.floor((mid-now)/60000)%60;
     h+=phHeader('Daily Tasks')+`<div class="ph-body" data-st2="day"><div class="ph-card hot"><small>Today · ${n}/${d.list.length} done</small><b>${stk?'🔥 '+stk+'-day streak':'Start a streak today!'}</b><div class="st2-bar"><i style="width:${n/Math.max(1,d.list.length)*100}%"></i></div></div>
       ${d.list.map(k=>{const T_=ST2_TASKS[k],need=T_.n||1,p=Math.min(need,d.prog[k]||0),dn=!!d.done[k];return`<div class="st2-task ${dn?'done':''}"><i>${dn?'✓':T_.i}</i><div style="flex:1"><b>${esc(st2TT(k,d))}</b><small>${dn?'Done · +20 coins':need>1?`${p}/${need} · +20 coins`:'+20 coins'}</small></div></div>`}).join('')}
@@ -4478,7 +4478,7 @@ function st2Ph(app){const sc=$('phScreen'),st=ST2();let h=phStatus();
   sc.innerHTML=h;sc.classList.remove('slide');void sc.offsetWidth;sc.classList.add('slide')}
 function st2Journal(){const st=ST2(),ms=st2Missions(),out=[];
   out.push(`<h4>🕵 Bureau case files</h4>`+ms.map(([n,t,s,sum])=>`<div class="ph-card ${s}"><small>Case ${n} · ${ST2_STL[s]}</small><b>${t}</b>${s==='done'?`<p>${esc(sum)}</p>`:''}</div>`).join(''));
-  const stories=[];for(const n of Object.keys(STORY)){const r=relOf(n);stories.push([n,'Kelpwick Story',Math.min(r.ch,5),5])}for(const n in ST2_ARCS){const a=st2A(n);stories.push([n,ST2_ARCS[n].title,Math.min(a.ch,ST2_ARCS[n].ch.length),ST2_ARCS[n].ch.length])}
+  const stories=[];for(const n of Object.keys(STORY)){const r=relOf(n);stories.push([n,'Penny Place Story',Math.min(r.ch,5),5])}for(const n in ST2_ARCS){const a=st2A(n);stories.push([n,ST2_ARCS[n].title,Math.min(a.ch,ST2_ARCS[n].ch.length),ST2_ARCS[n].ch.length])}
   out.push(`<h4>📖 Stories</h4>`+stories.map(([n,t,c,L])=>`<div class="ph-card ${c>=L?'done':c?'active':''}"><small>${esc(n)} · ${esc(t)}</small><b>${c>=L?'Complete ✓':`Chapter ${c+1} of ${L}`}</b><div class="st2-bar"><i style="width:${c/L*100}%"></i></div></div>`).join(''));
   const rel=Object.entries(S.rel||{}).filter(([,r])=>r.f>0).sort((a,b)=>b[1].f-a[1].f);
   out.push(`<h4>♥ Friendships</h4>`+(rel.length?`<div class="ph-card">${rel.map(([n,r])=>`<div style="display:flex;justify-content:space-between;gap:6px;padding:2px 0"><b>${esc(n.trim())}</b><span>${'♥'.repeat(Math.round(r.f/20))||'♡'} <small style="opacity:.8">${S.partner&&S.partner.from===n?'partner':r.f>=80?'best friend':r.f>=40?'friend':r.f>=10?'getting friendly':'new face'}</small></span></div>`).join('')}</div>`:'<div class="ph-card">Say hi to someone! Chatting and sharing cocoa builds friendship.</div>'));
@@ -5556,7 +5556,7 @@ function mp2Svg(cur){
   const trails=['M215 186 Q300 214 382 252','M382 252 Q450 300 500 360','M500 360 Q575 400 650 466','M650 466 Q750 500 830 532','M165 370 Q220 420 292 476','M292 476 Q380 520 470 534','M470 534 Q480 440 500 360','M382 252 Q260 280 165 370','M500 360 Q560 260 628 190','M628 190 Q750 160 862 196','M862 196 Q850 270 815 330','M815 330 Q740 400 650 466'];
   const trees=[[300,128,1],[322,146,.85],[282,150,.9],[520,212,.9],[545,226,1],[505,234,.8],[730,262,1],[752,280,.85],[708,282,.9],[180,470,.9],[160,494,1],[200,500,.8],[395,430,.9],[372,446,1],[702,560,.85],[728,572,1],[110,300,.8],[930,350,.8],[560,130,.8],[740,150,.75],[420,160,.8]];
   const rocks=[[118,240,1],[938,300,.9],[905,580,1.1],[230,560,.9],[620,600,.8],[95,430,.8],[790,92,.8],[330,94,.8]];
-  return `<svg viewBox="0 0 1000 680" role="group" aria-label="Map of Kelpwick Cove">
+  return `<svg viewBox="0 0 1000 680" role="group" aria-label="Map of Penny Place">
   <defs>
     <radialGradient id="mp2sea" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#3f88b3"/><stop offset="1" stop-color="#1f557a"/></radialGradient>
     <radialGradient id="mp2land" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#fbfdff"/><stop offset=".75" stop-color="#eef4fa"/><stop offset="1" stop-color="#d8e4f0"/></radialGradient>
@@ -5594,7 +5594,7 @@ function mp2Svg(cur){
   <g transform="translate(470 36)">
     ${mp2P('M-132 -6 L-152 -18 L-144 2 L-152 22 L-122 16 Z','#c98a2c')}${mp2P('M132 -6 L152 -18 L144 2 L152 22 L122 16 Z','#c98a2c')}
     ${mp2R(-128,-26,256,50,'#fff7e4',12)}<rect x="-121" y="-19" width="242" height="36" rx="8" fill="none" stroke="#c9a777" stroke-width="1.5" stroke-dasharray="5 4"/>
-    <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="Sniglet,'Trebuchet MS',system-ui,sans-serif" font-size="30" fill="#2a1e14">Kelpwick Cove</text>
+    <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="Sniglet,'Trebuchet MS',system-ui,sans-serif" font-size="30" fill="#2a1e14">Penny Place</text>
     <path d="M-110 0 q-6 -8 -1 -12 q5 4 1 12 M110 0 q6 -8 1 -12 q-5 4 -1 12" fill="#3f7a5a"/></g>
   ${MP2_PLACES.map(([k,n,x,y])=>mp2Loc(k,n,x,y,k===cur)).join('')}
   </svg>`}
@@ -10304,7 +10304,7 @@ function SD_lobby(){if(!SD_live())return;MG3.state='title';SD.lobby=true;SD.lobK
   MG3_card(`<div class="mg3ic">🧊</div><h2>Challenge a penguin</h2><p class="mg3pl">Real players online right now. They get an invite to accept.</p><div class="sdList"></div>`,[{label:'Back',alt:1,fn:SD_title}]);SD_lobbyFill()}
 function SD_lobbyFill(){const box=MG3_q('.sdList');if(!box){SD.lobby=false;return}const L=SD_lobbyList(),key=L.map(x=>x.pe+x.here+x.busy).join(',');if(key===SD.lobKey)return;SD.lobKey=key;
   box.innerHTML=L.length?L.map(x=>`<div class="sdRow"><b>${esc(x.n)}</b><small>${x.busy?'in a duel':x.here?'here':esc((ROOMS[x.r]&&ROOMS[x.r].name)||'online')}</small><button data-p="${esc(x.pe)}"${x.busy?' disabled style="opacity:.5"':''}>Challenge</button></div>`).join('')
-    :'<p class="mg3msg" style="text-align:center">Nobody else is online right now. Ask a friend to open Kelpwick Cove!</p>';
+    :'<p class="mg3msg" style="text-align:center">Nobody else is online right now. Ask a friend to open Penny Place!</p>';
   box.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();MG3_ui();SD_challenge(b.dataset.p)})}
 
 /* ---------- the MG3 game object ---------- */
@@ -10498,6 +10498,16 @@ dj=function(){const cur=S.track&&CLUB_KEY[S.track]?S.track:'shuffle';
     {label:'Dance!',fn:()=>{P.dance=8;netSay('♪ ♫')}}])};
 /* the DJ booth's thing in the room calls dj() through a closure in older code; make sure it reaches the new menu */
 try{for(const t of ROOMS.hall.things)if(t.act&&/dj\(\)/.test(t.act.toString()))t.act=()=>dj()}catch(e){}
+
+/* ================= v74: the 3D cabin always shows whoever is with you (partner or date) — and nobody after a breakup ================= */
+function cpSig(c){return c?c.name+'|'+c.sp+'|'+(c.tint||'')+'|'+(c.scarf||'')+'|'+(c.hat||''):''}
+function cpSync(){if(typeof V3==='undefined'||!V3.open||!V3.scene)return;const want=inGame&&(room==='home'||room==='visit')?comp():null,sg=cpSig(want);
+  const cur=V3.partner?(V3.partner.userData.psig!=null?V3.partner.userData.psig:(S.partner?cpSig(S.partner):'stale')):'';
+  if(cur===sg)return;
+  if(V3.partner){V3.scene.remove(V3.partner);disposeTree(V3.partner);V3.partner=null}
+  if(want){const m=makePeng3D(want);m.userData.psig=sg;V3.scene.add(m);V3.partner=m;
+    const x=PR&&isFinite(PR.x)&&Math.hypot(PR.x-P.x,PR.y-P.y)<260?UX(PR.x):V3.pos.x-1.3,z=PR&&isFinite(PR.y)&&Math.hypot(PR.x-P.x,PR.y-P.y)<260?clamp(UZ(PR.y),-5,5.5):V3.pos.z;m.position.set(x,0,z)}}
+const _anim3CP=anim3;anim3=function(){try{cpSync()}catch(e){}return _anim3CP.apply(this,arguments)};
 
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}

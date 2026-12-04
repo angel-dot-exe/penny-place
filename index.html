@@ -10509,6 +10509,102 @@ function cpSync(){if(typeof V3==='undefined'||!V3.open||!V3.scene)return;const w
     const x=PR&&isFinite(PR.x)&&Math.hypot(PR.x-P.x,PR.y-P.y)<260?UX(PR.x):V3.pos.x-1.3,z=PR&&isFinite(PR.y)&&Math.hypot(PR.x-P.x,PR.y-P.y)<260?clamp(UZ(PR.y),-5,5.5):V3.pos.z;m.position.set(x,0,z)}}
 const _anim3CP=anim3;anim3=function(){try{cpSync()}catch(e){}return _anim3CP.apply(this,arguments)};
 
+/* ================= v75: solid furniture & walls — penguins walk around things instead of through them; dates sit on real seats ================= */
+const CL={pad3:.32};
+/* world-space footprints [x0,z0,x1,z1] of everything solid under a root (skips click boxes, outlines, rugs, things up on tables, wall decor) */
+function clFoot(root,skip){const out=[],bb=new THREE.Box3(),m4=new THREE.Matrix4(),tmp=new THREE.Box3();
+  root.updateMatrixWorld(true);
+  root.traverse(o=>{if(!o.isMesh||o.visible===false)return;for(let p=o;p&&p!==root;p=p.parent)if(p.visible===false||(skip&&skip(p)))return;
+    const ud=o.userData||{};if(ud.pick||ud.ink||ud.noCol)return;const m=o.material;if(m&&!Array.isArray(m)&&(m.visible===false||m.side===THREE.BackSide||(m.transparent&&m.opacity<.5)))return;
+    if(!o.geometry)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    const add=b=>{if(b.min.y>1.7)return;if(b.min.y<.75?b.max.y-b.min.y<.35:b.max.y-b.min.y>4)return;if(b.max.x-b.min.x<.02&&b.max.z-b.min.z<.02)return;out.push([b.min.x,b.min.z,b.max.x,b.max.z])};
+    if(o.isInstancedMesh){for(let i=0;i<o.count;i++){o.getMatrixAt(i,m4);m4.premultiply(o.matrixWorld);tmp.copy(o.geometry.boundingBox).applyMatrix4(m4);add(tmp)}}
+    else{bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);add(bb)}});
+  return out}
+function clIn(B,x,y){for(const b of B)if(x>b[0]&&x<b[2]&&y>b[1]&&y<b[3])return b;return null}
+function clSegOk(B,ax,ay,bx,by,step){const own=clIn(B,ax,ay),n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/step));
+  for(let i=1;i<=n;i++){const t=i/n,x=ax+(bx-ax)*t,y=ay+(by-ay)*t;const b=clIn(B,x,y);if(b&&b!==own)return false}return true}
+/* grid A* in any 2D space; returns waypoint list (string-pulled) or null */
+function clPath(B,sx,sy,gx,gy,rect,cell,step){const[x0,y0,x1,y1]=rect,W=Math.max(2,Math.ceil((x1-x0)/cell)),H=Math.max(2,Math.ceil((y1-y0)/cell));if(W*H>40000)return null;
+  const ci=(x,y)=>[Math.max(0,Math.min(W-1,Math.floor((x-x0)/cell))),Math.max(0,Math.min(H-1,Math.floor((y-y0)/cell)))];
+  const own=clIn(B,sx,sy),blk=new Uint8Array(W*H);for(let j=0;j<H;j++)for(let i=0;i<W;i++){const b=clIn(B,x0+(i+.5)*cell,y0+(j+.5)*cell);blk[j*W+i]=b&&b!==own?1:0}
+  const[si,sj]=ci(sx,sy),[gi,gj]=ci(gx,gy);blk[sj*W+si]=0;if(blk[gj*W+gi])return null;
+  const g=new Float32Array(W*H).fill(1e9),came=new Int32Array(W*H).fill(-1),open=[[0,si,sj]],done=new Uint8Array(W*H);g[sj*W+si]=0;let it=0;
+  while(open.length&&it++<20000){let bi=0;for(let k=1;k<open.length;k++)if(open[k][0]<open[bi][0])bi=k;const[,i,j]=open.splice(bi,1)[0],id=j*W+i;if(done[id])continue;done[id]=1;
+    if(i===gi&&j===gj){const pts=[];let c=id;while(c!==-1){pts.unshift([x0+(c%W+.5)*cell,y0+(Math.floor(c/W)+.5)*cell]);c=came[c]}pts[pts.length-1]=[gx,gy];
+      const out=[];let cx=sx,cy=sy,k=0;while(k<pts.length){let far=k;for(let q=pts.length-1;q>k;q--)if(clSegOk(B,cx,cy,pts[q][0],pts[q][1],step)){far=q;break}out.push(pts[far]);[cx,cy]=pts[far];k=far+1}return out}
+    for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;const nid=nj*W+ni;if(blk[nid]||done[nid])continue;
+      if(di&&dj&&(blk[j*W+ni]||blk[nj*W+i]))continue;const ng=g[id]+(di&&dj?1.414:1);if(ng<g[nid]){g[nid]=ng;came[nid]=id;open.push([ng+Math.hypot(gi-ni,gj-nj),ni,nj])}}}
+  return null}
+function clFree(B,x,y,rect,step){if(!clIn(B,x,y))return[x,y];for(let r=step;r<step*40;r+=step)for(let a=0;a<16;a++){const nx=x+Math.cos(a/16*6.283)*r,ny=y+Math.sin(a/16*6.283)*r*.6;
+  if(nx>rect[0]&&nx<rect[2]&&ny>rect[1]&&ny<rect[3]&&!clIn(B,nx,ny))return[nx,ny]}return[x,y]}
+
+/* ---------- 3D cabin (V3, world units) ---------- */
+const CLC={B:[],t:0,sig:''};
+function clCabin(){if(typeof V3==='undefined'||!V3.open||!V3.fgroups)return[];const now=performance.now();if(now-CLC.t<700)return CLC.B;CLC.t=now;const B=[],p=CL.pad3;
+  for(const[f,g]of V3.fgroups){const F=FURN[f.k];if(!F||F.wall||/^rug/.test(f.k)||f.onId)continue;
+    for(const b of clFoot(g))B.push([b[0]-p,b[1]-p,b[2]+p,b[3]+p])}
+  CLC.B=B;return B}
+const _move3OkCL=move3Ok;move3Ok=function(px,pz,x,z){if(!_move3OkCL(px,pz,x,z))return false;if(V3.decor||V3.sit)return true;const B=clCabin();if(!B.length)return true;
+  const own=clIn(B,px,pz),hit=clIn(B,x,z);if(!hit||hit===own)return true;
+  /* slide along the obstacle instead of stopping dead */
+  if(V3.pos&&V3.pos.x===x&&V3.pos.z===z){const h1=clIn(B,x,pz);if((!h1||h1===own)&&_move3OkCL(px,pz,x,pz)){V3.pos.z=pz;return true}const h2=clIn(B,px,z);if((!h2||h2===own)&&_move3OkCL(px,pz,px,z)){V3.pos.x=px;return true}}
+  return false};
+/* walk around furniture to reach the tapped spot */
+const _anim3CL=anim3;anim3=function(){try{const T3=V3.target;if(T3&&!T3._cl&&!T3.via&&!V3.decor){T3._cl=1;const B=clCabin();
+      if(B.length&&!clSegOk(B,V3.pos.x,V3.pos.z,T3.x,T3.z,.15)){const rect=[-11.4,-5.3,11.4,5.6];const goal=T3.then?[T3.x,T3.z]:clFree(B,T3.x,T3.z,rect,.25);
+        const p=clPath(B,V3.pos.x,V3.pos.z,goal[0],goal[1],rect,.25,.15)||(T3.then?null:null);
+        if(p&&p.length>1){T3._p=p.slice(0,-1).map(([x,z])=>({x,z}));T3.x=goal[0];T3.z=goal[1];T3.via=T3._p.shift()}else if(!T3.then){T3.x=goal[0];T3.z=goal[1]}}}}catch(e){}
+  const r=_anim3CL.apply(this,arguments);
+  try{const T3=V3.target;if(T3&&T3._p&&!T3.via&&T3._p.length)T3.via=T3._p.shift()}catch(e){}return r};
+
+/* ---------- island 3D (W3) + the shared 2D positions ---------- */
+const CLW={key:'',B:[],t:0,rect:null};
+function clW3on(){return!!(S.view3d&&typeof W3!=='undefined'&&W3.M&&W3.grp&&W3.room===room&&room!=='home'&&inGame)}
+function clWorld(){if(!clW3on())return null;const now=performance.now();if(W3.grp===CLW.grp&&now-CLW.t<2500)return CLW.B;CLW.grp=W3.grp;CLW.t=now;
+  const R=ROOMS[room],[wx0,wx1,wy0,wy1]=R.walk,M=W3.M,p=CL.pad3,B=[],area=(wx1-wx0)*(wy1-wy0);
+  for(const b of clFoot(W3.grp)){let x0=M.x(b[0]-p),x1=M.x(b[2]+p),y0=M.y(b[1]-p*.6),y1=M.y(b[3]+p*.6);if(x0>x1)[x0,x1]=[x1,x0];if(y0>y1)[y0,y1]=[y1,y0];
+    if(x1<wx0||x0>wx1||y1<wy0||y0>wy1)continue;if((x1-x0)*(y1-y0)>area*.2)continue;B.push([x0,y0,x1,y1])}
+  CLW.B=B;CLW.rect=[wx0,wy0,wx1,wy1];return B}
+const PATH2={set:null,goal:null,pend:null,pts:null};
+const _updateCL=update;update=function(dt){try{
+    if(PATH2.set&&(P.tx!==PATH2.set[0]||P.ty!==PATH2.set[1]))PATH2.set=null,PATH2.pts=null;      /* someone else set a new target */
+    const B=(mode==='walk'&&!trans&&!(typeof DATE!=='undefined'&&DATE)&&!P.sit)?clWorld():null;
+    if(B&&B.length){
+      if(!PATH2.set&&Math.hypot(P.tx-P.x,P.ty-P.y)>3&&!(PATH2.goal&&PATH2.goal[0]===P.tx&&PATH2.goal[1]===P.ty)){
+        PATH2.goal=[P.tx,P.ty];
+        if(!clSegOk(B,P.x,P.y,P.tx,P.ty,6)){const rect=CLW.rect;const g=clFree(B,P.tx,P.ty,rect,8);const pts=clPath(B,P.x,P.y,g[0],g[1],rect,8,2.5);
+          if(!pts&&(g[0]!==P.tx||g[1]!==P.ty)){P.tx=g[0];P.ty=g[1];PATH2.goal=[...g]}if(pts&&pts.length){PATH2.pend=P.pending;P.pending=null;PATH2.pts=pts;const n=pts.shift();P.tx=n[0];P.ty=n[1];PATH2.set=[P.tx,P.ty];if(!pts.length){P.pending=PATH2.pend;PATH2.set=null}PATH2.goal=[...g]}}}
+      else if(PATH2.set&&Math.hypot(P.tx-P.x,P.ty-P.y)<=4){const pts=PATH2.pts;if(pts&&pts.length){const n=pts.shift();P.tx=n[0];P.ty=n[1];PATH2.set=[P.tx,P.ty];if(!pts.length){P.pending=PATH2.pend;PATH2.pend=null;PATH2.set=null;PATH2.goal=[P.tx,P.ty]}}else PATH2.set=null}
+    }else if(PATH2.set){PATH2.set=null;if(PATH2.pend&&!P.pending)P.pending=PATH2.pend;PATH2.pend=null}
+  }catch(e){}
+  const px=P.x,py=P.y;const r=_updateCL.apply(this,arguments);
+  /* never step into furniture (keyboard nudges, followers etc.) — allowed to step out of it */
+  try{const B=CLW.B;if(clW3on()&&B.length&&!P.sit&&!trans){const own=clIn(B,px,py),h=clIn(B,P.x,P.y);if(h&&h!==own){const hx=clIn(B,P.x,py),hy=clIn(B,px,P.y);if(!hx||hx===own)P.y=py;else if(!hy||hy===own)P.x=px;else{P.x=px;P.y=py}}if(Math.hypot(P.x-px,P.y-py)<.05&&Math.hypot(P.tx-P.x,P.ty-P.y)>3){CLW.stuck=(CLW.stuck||0)+dt;if(CLW.stuck>.35){CLW.stuck=0;if(PATH2.set){PATH2.set=null;PATH2.pts=null;if(PATH2.pend&&!P.pending)P.pending=PATH2.pend;PATH2.pend=null}P.tx=P.x;P.ty=P.y}}else CLW.stuck=0;}}catch(e){}
+  /* townsfolk pick spots they can actually walk to */
+  try{const B=CLW.B;if(clW3on()&&B.length)for(const b of bots){if(b.room!==room||b._clT===b.tx+','+b.ty)continue;b._clT=b.tx+','+b.ty;if(Math.hypot(b.tx-b.x,b.ty-b.y)<3)continue;
+      if(!clSegOk(B,b.x,b.y,b.tx,b.ty,8)){b.tx=b.x;b.ty=b.y;b.wait=.3+Math.random()}}}catch(e){}
+  return r};
+
+/* ---------- dates: sit on real seats ---------- */
+/* Cocoa date: the big orange couch (both sitting side by side). */
+if(typeof CF!=='undefined'&&CF.COUCH){DSPOT.cocoa=[[CF.COUCH.x-58,CF.COUCH.y+1],[CF.COUCH.x,CF.COUCH.y+1]];try{DF3_SP.cocoa=[CF.COUCH.x-29,CF.COUCH.y,110,45]}catch(e){}}
+/* home dates: coffee on the sofa; dinner on two chairs at the table (or beside it, never inside it) */
+const _homeSpotCL=homeSpot;homeSpot=function(kind){const base=_homeSpotCL(kind);if(!base)return base;try{
+    const sofa=S.furn.find(f=>f.k==='sofa');
+    if(kind==='homecoffee'&&sofa){const side=sofa.o===1||sofa.o===3;return side?[[sofa.x,sofa.y-20],[sofa.x,sofa.y+22]]:[[sofa.x-26,sofa.y+1],[sofa.x+26,sofa.y+1]]}
+    const t=S.furn.find(f=>(kind==='dinner'?['dtable','table','cafeset']:['cafeset','table','dtable']).includes(f.k));
+    if(t){const ch=S.furn.filter(f=>f.k==='chair'&&Math.hypot(f.x-t.x,f.y-t.y)<170).sort((a,b)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y));
+      if(ch.length>=2)return[[ch[0].x,ch[0].y+1],[ch[1].x,ch[1].y+1]];
+      /* no chairs: stand at either end of the table's real 3D footprint */
+      if(typeof V3!=='undefined'&&V3.open&&V3.fgroups.get(t)){const fb=clFoot(V3.fgroups.get(t));if(fb.length){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const b of fb){x0=Math.min(x0,b[0]);x1=Math.max(x1,b[2]);z0=Math.min(z0,b[1]);z1=Math.max(z1,b[3])}
+        const zc=(z0+z1)/2;return[[PX(x0-.45),PY(zc)],[PX(x1+.45),PY(zc)]]}}}}catch(e){}return base};
+/* seat heights while on a date: on the couch/sofa/chairs you sit up on the cushion; with no seat you stand */
+function clDateSeatH(){if(!DATE)return 0;if(DATE.kind==='cocoa'&&room==='cafe')return 26;if(room==='home'&&(DATE.kind==='homecoffee'||DATE.kind==='dinner')){const near=S.furn.find(f=>(f.k==='sofa'||f.k==='chair')&&Math.hypot(f.x-P.x,f.y-P.y)<34);return near?24:-1}return null}
+const _startDateCL=startDate;startDate=function(kind){const r=_startDateCL.apply(this,arguments);try{if(DATE){const h=clDateSeatH();if(h===-1){DATE.sit=false;P.sit=null}else if(h){P.sit={h}}DATE.seatH=h}}catch(e){}return r};
+const _charsW3CL=charsW3;charsW3=function(){_charsW3CL.apply(this,arguments);try{if(DATE&&DATE.seatH>0){const pr=W3.models.get('partner');if(pr){pr.obj.position.y=DATE.seatH/40;pr.obj.scale.set(1,.86,1)}const me=W3.models.get('me');if(me&&pr){const s=me.obj.position.x<pr.obj.position.x?1:-1;me.face=.45*s;me.obj.rotation.y=.45*s;pr.face=-.45*s;pr.obj.rotation.y=-.45*s}}}catch(e){}};
+const _anim3CLD=anim3;anim3=function(){const r=_anim3CLD.apply(this,arguments);try{if(DATE&&room==='home'&&V3.open){const h=DATE.seatH;const y=h>0?.6:0;if(h===-1){V3.sit=null}if(V3.partner){V3.partner.position.y=y;V3.partner.scale.set(1,h>0?.88:1,1)}if(V3.partner&&DATE.kind==='dinner'){const q=V3.partner.position,a=Math.atan2(q.x-V3.pos.x,q.z-V3.pos.z);V3.dir=a;if(V3.peng)V3.peng.rotation.y=a;V3.partner.rotation.y=a+Math.PI}else if(V3.partner&&DATE.kind==='homecoffee'){V3.dir=0;if(V3.peng)V3.peng.rotation.y=0;V3.partner.rotation.y=0}}}catch(e){}return r};
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

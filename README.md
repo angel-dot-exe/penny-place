@@ -2,6 +2,12 @@
 
 A cosy, original penguin island MMO that runs in the browser: explore the island in 2D or 3D, decorate your cabin, play minigames, make friends with townsfolk and real players, and go on dates.
 
+## Guides
+- [New player roadmap](docs/PLAYER-ROADMAP.md): the best order to learn the game
+- [How it was built](docs/HOW-I-BUILT-IT.md): the tech stack, the 2D → 3D stages and reel notes
+
+Live: https://penny-place.netlify.app
+
 ## Play / deploy
 It is a static site. Open `index.html` through any web server, or drag this folder onto Netlify (app.netlify.com/drop, or your site's **Deploys** tab).
 

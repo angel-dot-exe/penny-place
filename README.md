@@ -20,5 +20,8 @@ Multiplayer uses Firebase (free Spark plan): Anonymous Authentication + Realtime
 
 See `SETUP-MULTIPLAYER.txt` for step-by-step setup. Leave `apiKey` empty in `firebase-config.js` to run single-player.
 
+## Contributing
+Ideas, bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Credits
 3D models: Kenney (CC0), see `models/LICENSE-kenney-CC0.txt`. Sounds: see `snd/CREDITS.txt`.

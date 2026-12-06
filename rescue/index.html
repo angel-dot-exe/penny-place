@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penny Place has moved</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1c2540;color:#fff7e4;font:16px/1.5 system-ui,sans-serif;text-align:center}
+main{max-width:30em;padding:2em}h1{font-size:1.6em;margin:.2em 0}a{color:#ffd068}</style></head>
+<body><main><h1>Penny Place has moved</h1><p id="msg">Bringing your penguin with you…</p>
+<p><a id="go" href="https://penny-place.netlify.app/">Go to penny-place.netlify.app</a></p></main>
+<script>
+/* This page lives on the game's OLD address. Browsers keep saves per address, so it reads the save stored here
+   and hands it to the new address in the link (#pp-import=...). Nothing is sent to any server. */
+var TO='https://penny-place.netlify.app/';
+try{
+  var raw=localStorage.getItem('kelpwick-cove-v1');
+  var s=raw&&JSON.parse(raw);
+  if(s&&s.name){
+    var b=btoa(unescape(encodeURIComponent(raw))).replace(/\+/g,'-').replace(/\//g,'_');
+    document.getElementById('msg').textContent='Found '+s.name+'! Taking you to the new address…';
+    location.replace(TO+'#pp-import='+b);
+  }else{document.getElementById('msg').textContent='No saved penguin on this browser. Taking you to the new address…';setTimeout(function(){location.replace(TO)},1500)}
+}catch(e){document.getElementById('msg').textContent='Could not read the old save. Tap below to continue.'}
+</script></body></html>

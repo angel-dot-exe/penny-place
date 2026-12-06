@@ -1413,7 +1413,7 @@ const POSTCARD=`<div class="postcard"><svg viewBox="0 0 480 220" aria-hidden="tr
 <rect x="250" y="104" width="44" height="26" fill="#7a4a2a"/><path d="M244 106L272 88 300 106Z" fill="#f4f7fb"/><rect x="262" y="114" width="9" height="8" fill="#ffd68a"/><rect x="330" y="110" width="40" height="24" fill="#c8644a"/><path d="M326 112L350 96 374 112Z" fill="#5a3326"/>
 <path d="M180 162l26-6 26 6-26 4z" fill="#b8344a"/><path d="M206 156v-20l14 18z" fill="#f4ead2"/></svg>
 <div style="position:absolute;left:14px;top:12px;font:400 20px Sniglet,system-ui;color:#fff7e4;text-shadow:0 2px 0 rgba(0,0,0,.35)">Greetings from</div>
-<div style="position:absolute;right:12px;top:10px;width:46px;height:54px;background:#fff7e4;border:3px dashed #b8344a;border-radius:4px;display:grid;place-items:center;font:400 10px Sniglet,system-ui;color:#b8344a;text-align:center;line-height:1.1">KELP<br>WICK<br>3¢</div></div>`;
+<div style="position:absolute;right:12px;top:10px;width:46px;height:54px;background:#fff7e4;border:3px dashed #b8344a;border-radius:4px;display:grid;place-items:center;font:400 10px Sniglet,system-ui;color:#b8344a;text-align:center;line-height:1.1">PENNY<br>PLACE<br>3¢</div></div>`;
 
 /* ---------- toolbar hooks ---------- */
 $('bPet').onclick=()=>{blip();openPet()};
@@ -10604,6 +10604,16 @@ function clDateSeatH(){if(!DATE)return 0;if(DATE.kind==='cocoa'&&room==='cafe')r
 const _startDateCL=startDate;startDate=function(kind){const r=_startDateCL.apply(this,arguments);try{if(DATE){const h=clDateSeatH();if(h===-1){DATE.sit=false;P.sit=null}else if(h){P.sit={h}}DATE.seatH=h}}catch(e){}return r};
 const _charsW3CL=charsW3;charsW3=function(){_charsW3CL.apply(this,arguments);try{if(DATE&&DATE.seatH>0){const pr=W3.models.get('partner');if(pr){pr.obj.position.y=DATE.seatH/40;pr.obj.scale.set(1,.86,1)}const me=W3.models.get('me');if(me&&pr){const s=me.obj.position.x<pr.obj.position.x?1:-1;me.face=.45*s;me.obj.rotation.y=.45*s;pr.face=-.45*s;pr.obj.rotation.y=-.45*s}}}catch(e){}};
 const _anim3CLD=anim3;anim3=function(){const r=_anim3CLD.apply(this,arguments);try{if(DATE&&room==='home'&&V3.open){const h=DATE.seatH;const y=h>0?.6:0;if(h===-1){V3.sit=null}if(V3.partner){V3.partner.position.y=y;V3.partner.scale.set(1,h>0?.88:1,1)}if(V3.partner&&DATE.kind==='dinner'){const q=V3.partner.position,a=Math.atan2(q.x-V3.pos.x,q.z-V3.pos.z);V3.dir=a;if(V3.peng)V3.peng.rotation.y=a;V3.partner.rotation.y=a+Math.PI}else if(V3.partner&&DATE.kind==='homecoffee'){V3.dir=0;if(V3.peng)V3.peng.rotation.y=0;V3.partner.rotation.y=0}}}catch(e){}return r};
+
+/* ================= v76: 3D is the default view + bring a save over from another web address ================= */
+/* A save can arrive in the link as #pp-import=<base64 JSON> (used by the old-address rescue page). */
+let PP_IMPORT=null;
+try{const h=location.hash||'';const m=h.match(/pp-import=([A-Za-z0-9\-_=]+)/);if(m){const b=m[1].replace(/-/g,'+').replace(/_/g,'/');const j=JSON.parse(decodeURIComponent(escape(atob(b))));
+  if(j&&typeof j==='object'&&j.name){PP_IMPORT=j;try{localStorage.setItem(KEY,JSON.stringify(j))}catch(e){}}history.replaceState(null,'',location.pathname+location.search)}}catch(e){console.warn('save import failed',e)}
+const _enterGameV76=enterGame;enterGame=function(how){
+  if(PP_IMPORT){S=Object.assign(fresh(),PP_IMPORT);S.flags=S.flags||{};PP_IMPORT=null;setTimeout(()=>{toast(`Welcome back, ${S.name}! Your penguin moved to Penny Place.`);save();try{cloudD=true;flushCloud()}catch(e){}},1500)}
+  S.flags=S.flags||{};if(!S.flags.v3def){S.flags.v3def=1;S.view3d=true}
+  return _enterGameV76.apply(this,arguments)};
 
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}

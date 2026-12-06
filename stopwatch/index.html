@@ -2,16 +2,19 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#000000">
-<title>Stopwatch</title>
+<title>Timer</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;user-select:none;-webkit-user-select:none;overflow:hidden}
 main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5vh;padding:env(safe-area-inset-top) 4vw env(safe-area-inset-bottom)}
-#time{font-size:min(19vw,34vh);font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1}
+#time{font-size:min(19vw,34vh);font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1;transition:color .3s}
+#time.low{color:#ff453a}
+#time.done{color:#ff453a;animation:blink 1s steps(2,start) 6}
+@keyframes blink{to{visibility:hidden}}
 .controls{display:flex;gap:3vw;justify-content:center;flex-wrap:wrap}
 button{font:inherit;font-size:min(2.4vw,3vh);font-weight:500;color:#fff;background:#333;border:0;border-radius:99px;padding:.8em 1.6em;min-width:7.5em}
 button:active{opacity:.7}
-#start{background:#0a3d1e;color:#30d158}#start.run{background:#4a1412;color:#ff453a}
+#start{background:#0a3d1e;color:#30d158}#start.run{background:#4a2a00;color:#ff9f0a}
 body.clean .controls{display:none}
 dialog{background:#1c1c1e;color:#fff;border:0;border-radius:1em;font-size:min(2.6vw,3.2vh);padding:1.2em}
 dialog input{font:inherit;width:3.2em;text-align:center;border-radius:.4em;border:0;padding:.3em;background:#333;color:#fff}
@@ -19,7 +22,7 @@ dialog .row{display:flex;gap:.6em;align-items:center;justify-content:center;marg
 </style></head>
 <body>
 <main>
-  <div id="time">00:00:00</div>
+  <div id="time">06:00:00</div>
   <div class="controls">
     <button id="reset">Reset</button>
     <button id="set">Set time</button>
@@ -32,15 +35,16 @@ dialog .row{display:flex;gap:.6em;align-items:center;justify-content:center;marg
   <div class="row"><button value="cancel">Cancel</button><button value="ok" id="ok">Set</button></div>
 </form></dialog>
 <script>
-let t=0,run=false,last=0;const $=id=>document.getElementById(id),p=n=>String(n).padStart(2,'0');
-function draw(){const s=Math.floor(t);$('time').textContent=`${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}`;
-  $('start').textContent=run?'Stop':'Start';$('start').classList.toggle('run',run)}
-function loop(now){if(run&&last)t+=(now-last)/1000;last=now;draw();requestAnimationFrame(loop)}
+/* Countdown: starts at 6 hours. Set any time, Start counts down, it stops at 00:00:00 and the numbers flash red. */
+let full=6*3600,t=full,run=false,last=0;const $=id=>document.getElementById(id),p=n=>String(n).padStart(2,'0');
+function draw(){const s=Math.ceil(Math.max(0,t)-1e-6);$('time').textContent=`${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}`;
+  $('time').classList.toggle('low',t>0&&t<=10);$('start').textContent=run?'Pause':(t<full&&t>0?'Resume':'Start');$('start').classList.toggle('run',run)}
+function loop(now){if(run&&last){t-=(now-last)/1000;if(t<=0){t=0;run=false;$('time').classList.remove('done');void $('time').offsetWidth;$('time').classList.add('done')}}last=now;draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-$('start').onclick=()=>{run=!run};
-$('reset').onclick=()=>{run=false;t=0};
-$('set').onclick=()=>{const s=Math.floor(t);$('hh').value=Math.floor(s/3600);$('mm').value=Math.floor(s/60)%60;$('ss').value=s%60;$('dlg').showModal()};
-$('dlg').addEventListener('close',()=>{if($('dlg').returnValue==='ok')t=(+$('hh').value||0)*3600+(+$('mm').value||0)*60+(+$('ss').value||0)});
+$('start').onclick=()=>{if(t<=0)return;$('time').classList.remove('done');run=!run};
+$('reset').onclick=()=>{run=false;t=full;$('time').classList.remove('done')};
+$('set').onclick=()=>{run=false;const s=Math.ceil(t);$('hh').value=Math.floor(s/3600);$('mm').value=Math.floor(s/60)%60;$('ss').value=s%60;$('dlg').showModal()};
+$('dlg').addEventListener('close',()=>{if($('dlg').returnValue==='ok'){t=(+$('hh').value||0)*3600+(+$('mm').value||0)*60+(+$('ss').value||0);$('time').classList.remove('done')}});
 $('hide').onclick=()=>document.body.classList.add('clean');
 /* double-tap anywhere to show or hide the buttons */
 let lt=0;document.addEventListener('touchend',e=>{if(e.target.closest('dialog'))return;const n=Date.now();if(n-lt<300){document.body.classList.toggle('clean');e.preventDefault()}lt=n},{passive:false});

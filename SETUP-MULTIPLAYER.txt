@@ -25,3 +25,7 @@ Penny Place on Netlify, with free multiplayer through Firebase
 What works online: everyone sees each other walking around, chat bubbles, dances,
 postcards, players-online count, friends' cabins you can visit, and "Save my progress online".
 Free-tier limits: 100 players connected at the same time, 1 GB stored, 10 GB downloaded per month.
+
+Penguin accounts (name + password)
+  In Firebase: Authentication > Sign-in method > Add new provider > Email/Password > Enable > Save.
+  Keep Anonymous enabled too, so guests can still play.

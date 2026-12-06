@@ -10615,6 +10615,49 @@ const _enterGameV76=enterGame;enterGame=function(how){
   S.flags=S.flags||{};if(!S.flags.v3def){S.flags.v3def=1;S.view3d=true}
   return _enterGameV76.apply(this,arguments)};
 
+/* ================= v77: penguin accounts with a password (web version; on claude.ai the Claude login is used) ================= */
+const PA=()=>window.claude&&window.claude.pennyAuth;
+(()=>{const st=document.createElement('style');st.textContent=`#paBox input{font:inherit;font-size:1em;background:#fffdf6;color:#2a1e14;border:2px solid #d9bf94;border-radius:.6em;padding:.55em .7em;outline:none}#paBox input:focus{border-color:#e0a63a;box-shadow:0 0 0 3px rgba(224,166,58,.25)}#paBox .paMsg{font-size:.9em;margin:.4em 0;min-height:1.2em}#paBox form .label{margin:.2em 0 0}`;document.head.appendChild(st)})();
+function paErr(e){const c=(e&&e.code)||'';return({
+  'pp/bad-name':'Penguin names for logging in use 3–16 letters, numbers or _ (no spaces).',
+  'auth/email-already-in-use':'That penguin name is taken. Try another one.',
+  'auth/credential-already-in-use':'That penguin name is taken. Try another one.',
+  'auth/invalid-credential':'Wrong penguin name or password.','auth/wrong-password':'Wrong penguin name or password.','auth/user-not-found':'Wrong penguin name or password.',
+  'auth/invalid-login-credentials':'Wrong penguin name or password.',
+  'auth/weak-password':'Pick a longer password (at least 8 characters).',
+  'auth/too-many-requests':'Too many tries. Wait a few minutes and try again.',
+  'auth/network-request-failed':'No connection. Check your internet and try again.',
+  'auth/operation-not-allowed':'Accounts are switched off on this server right now. Play as a guest for now.'
+})[c]||'Something went wrong. Please try again.'}
+const _showTitleV77=showTitle;
+showTitle=function(){if(!PA())return _showTitleV77.apply(this,arguments);inGame=false;
+  modal(`${POSTCARD}<h2 class="big">Penny Place</h2><p>A cosy island of penguins, cocoa and secret missions.</p><div id="paBox"><p class="label">Checking your account…</p></div>`,true);
+  PA().current().then(u=>{if($('paBox'))paRender(u)})};
+let paTab='login';
+function paRender(u){const box=$('paBox');if(!box)return;const local=loadSave();
+  if(u){box.innerHTML=`<p>Logged in as <b>${esc(u.name)}</b> 🔒</p><div class="row"><button class="btn primary" id="tLogin">Continue as ${esc(u.name)}</button><button class="btn" id="paOut">Log out</button></div><p class="paMsg" id="tMsg"></p>`;
+    $('tLogin').onclick=()=>doLogin();$('paOut').onclick=()=>{$('tMsg').textContent='Logging out…';PA().logOut().then(()=>{try{localStorage.removeItem(KEY)}catch(e){}showTitle()})};return}
+  const su=paTab==='signup';
+  box.innerHTML=`<div class="tabs" role="tablist"><button class="tab" data-pt="login" aria-pressed="${!su}">Log in</button><button class="tab" data-pt="signup" aria-pressed="${su}">New account</button></div>
+    <form id="paForm" autocomplete="on" style="display:grid;gap:.5em;margin:.6em 0">
+      <label class="label" for="paName">Penguin name</label><input id="paName" name="username" autocomplete="username" maxlength="16" placeholder="e.g. PipTheBrave" required>
+      <label class="label" for="paPw">Password</label><input id="paPw" name="password" type="password" autocomplete="${su?'new-password':'current-password'}" minlength="${su?8:1}" required>
+      ${su?'<label class="label" for="paPw2">Password again</label><input id="paPw2" type="password" autocomplete="new-password" required>':''}
+      <div class="row"><button class="btn primary" id="tLogin" type="submit">${su?'Create my penguin account':'Log in'}</button></div></form>
+    <p class="paMsg" id="tMsg">${su?'Write your password down: it can\'t be reset. Your guest progress on this device moves into the new account.':'Log in on any device with your penguin name and password.'}</p>
+    <div class="row"><button class="btn" id="tGuest">${local&&local.named?`Play as guest (${esc(local.name)})`:'Play as a guest'}</button></div>`;
+  box.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{paTab=b.dataset.pt;paRender(null)});
+  $('tGuest').onclick=()=>{ACCOUNT=null;const l=loadSave();S=l||fresh();enterGame('guest')};
+  $('paForm').onsubmit=e=>{e.preventDefault();const n=$('paName').value.trim(),pw=$('paPw').value,m=$('tMsg'),btn=$('tLogin');
+    if(!PA().nameOk(n)){m.textContent=paErr({code:'pp/bad-name'});return}
+    if(su&&pw.length<8){m.textContent=paErr({code:'auth/weak-password'});return}
+    if(su&&pw!==$('paPw2').value){m.textContent='The two passwords don\'t match.';return}
+    btn.disabled=true;m.textContent=su?'Creating your account…':'Logging in…';
+    (su?PA().signUp(n,pw):PA().logIn(n,pw)).then(()=>{const r=doLogin();setTimeout(()=>{if(inGame&&!S.named){const i=document.querySelector('#mBody input');if(i)i.value=n}},500);return r}).catch(err=>{btn.disabled=false;m.textContent=paErr(err)})};
+  setTimeout(()=>{try{$('paName').focus()}catch(e){}},50)}
+/* logging out of the game also logs out of the penguin account */
+const _doLogoutV77=doLogout;doLogout=async function(){if(!PA())return _doLogoutV77.apply(this,arguments);save();try{await flushCloud()}catch(e){}try{await PA().logOut()}catch(e){}return _doLogoutV77.apply(this,arguments)};
+
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}
 window.addEventListener('resize',fit);

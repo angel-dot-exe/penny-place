@@ -12,7 +12,8 @@ Live: https://penny-place.netlify.app
 It is a static site. Open `index.html` through any web server, or drag this folder onto Netlify (app.netlify.com/drop, or your site's **Deploys** tab).
 
 ## Multiplayer
-Multiplayer uses Firebase (free Spark plan): Anonymous Authentication + Realtime Database.
+Multiplayer uses Firebase (free Spark plan): Authentication (Anonymous for guests, Email/Password for penguin accounts) + Realtime Database.
+Players log in with a penguin name and password; the name becomes a private sign-in id (`name@players.penny-place.app`), so no real email is collected. Passwords cannot be reset.
 - `firebase-config.js` holds the web config (these values are public by design; security comes from the rules).
 - `database.rules.json` must be pasted into Realtime Database → Rules.
 - `fb-shim.js` adapts Firebase to the game's room/db/user interface.

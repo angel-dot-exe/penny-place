@@ -73,9 +73,29 @@
   }
 
   /* ---------- user: a stable anonymous id for this browser ---------- */
-  function makeUser(F){return {id:function(){return Promise.resolve(F.uid)}}}
+  function makeUser(F){return {id:function(){return Promise.resolve(F.auth.currentUser?F.auth.currentUser.uid:F.uid)}}}
 
-  window.claude = { kcFirebase:true, use: function(name){
+  /* ---------- penguin accounts: penguin name + password (Firebase Email/Password under the hood) ----------
+     The name is turned into a private sign-in id (name@players.penny-place.app); no real email is used or sent.
+     Firebase stores passwords hashed and slows down repeated wrong guesses. */
+  function emailOf(n){return String(n).toLowerCase()+'@players.penny-place.app'}
+  function nameOk(n){return /^[A-Za-z0-9_]{3,16}$/.test(n)}
+  function done(F,u,n){F.uid=u.uid;return {uid:u.uid,name:n||u.displayName||String(u.email||'').split('@')[0]}}
+  var pennyAuth = {
+    nameOk: nameOk,
+    current: function(){return boot().then(function(F){var u=F.auth.currentUser;return u&&!u.isAnonymous?done(F,u):null}).catch(function(){return null})},
+    signUp: function(n,pw){return boot().then(function(F){
+      if(!nameOk(n))throw {code:'pp/bad-name'};
+      var cred=firebase.auth.EmailAuthProvider.credential(emailOf(n),pw),u=F.auth.currentUser;
+      /* a guest who signs up keeps their penguin: the guest id becomes the account */
+      var p=u&&u.isAnonymous?u.linkWithCredential(cred):F.auth.createUserWithEmailAndPassword(emailOf(n),pw);
+      return p.then(function(r){return r.user.updateProfile({displayName:n}).catch(function(){}).then(function(){return done(F,r.user,n)})})})},
+    logIn: function(n,pw){return boot().then(function(F){if(!nameOk(n))throw {code:'pp/bad-name'};
+      return F.auth.signInWithEmailAndPassword(emailOf(n),pw).then(function(r){return done(F,r.user,n)})})},
+    logOut: function(){return boot().then(function(F){return F.auth.signOut().then(function(){return F.auth.signInAnonymously()}).then(function(r){F.uid=r.user.uid})})}
+  };
+
+  window.claude = { kcFirebase:true, pennyAuth:pennyAuth, use: function(name){
     return boot().then(function(F){return name==='room'?makeRoom(F):name==='db'?makeDb(F):name==='user'?makeUser(F):null}).catch(function(){return null});
   }};
 })();

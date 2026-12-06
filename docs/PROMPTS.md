@@ -122,6 +122,9 @@ Everything that works in 2D must also work in 3D: minigames, dates, sitting, emo
 ```
 Make 3D the default view.
 ```
+```
+Remove the 2D version completely and render 3D everywhere. Delete the 2D drawing code nothing uses any more, and list any feature that still has no 3D version.
+```
 
 ## Stage 7: Polish and "pro" feel
 

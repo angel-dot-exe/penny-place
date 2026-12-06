@@ -43,6 +43,7 @@ Numbers for the reel:
 - Then the whole island. Each 2D room got a 3D version, reusing the same game logic underneath (same coins, same people, same furniture data).
 - Swap simple shapes for real 3D models (Kenney packs), then add lighting, glow and soft shadows.
 - Keep a 2D/3D toggle while you work, so you can always compare against the version that already works.
+- Once every place and feature worked in 3D, the 2D renderer was deleted (about 150 KB of code). Penny Place is now 3D only.
 
 ### Stage 3: Make it feel alive
 - Sounds and music, animations for every action (opening the fridge, sitting, dancing).

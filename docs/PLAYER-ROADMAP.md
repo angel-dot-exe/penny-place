@@ -5,7 +5,7 @@ Play in this order. Each step teaches one part of the game and unlocks what you 
 ## Step 1: Make your penguin (2 min)
 - Pick a penguin species, a name and a scarf colour on the title screen.
 - Play as a guest, or save your progress online so it follows you.
-- Switch to **3D** with the 3D button. 3D is the main way to play.
+- Penny Place is fully 3D: drag to look around, scroll or pinch to zoom, tap to walk.
 
 ## Step 2: Learn to move around (3 min)
 - **Tap the ground** to waddle. Tap people or objects to use them.

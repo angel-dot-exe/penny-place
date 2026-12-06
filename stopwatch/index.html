@@ -1,82 +1,51 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#141a30">
-<title>Build timer</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#000000">
+<title>Stopwatch</title>
 <style>
-:root{--bg:#141a30;--ink:#fff7e4;--gold:#ffd068;--mute:#8f97b8;--card:#1f2745}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;user-select:none;-webkit-user-select:none;overflow:hidden}
-main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:env(safe-area-inset-top) 4vw env(safe-area-inset-bottom)}
-#label{font-size:min(4.2vw,5vh);color:var(--gold);font-weight:700;letter-spacing:.04em;min-height:1.2em;text-align:center}
-#time{font-size:min(17vw,30vh);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1;text-shadow:0 .04em 0 rgba(0,0,0,.35)}
-#time .u{font-size:.32em;color:var(--mute);font-weight:700;margin:0 .15em 0 .05em}
-#sub{font-size:min(2.6vw,3.4vh);color:var(--mute);min-height:1.2em}
-.controls{display:flex;flex-direction:column;gap:1.4vh;align-items:center;transition:opacity .25s}
-.row{display:flex;flex-wrap:wrap;gap:1vw;justify-content:center}
-button{font:inherit;font-size:min(2.1vw,2.5vh);font-weight:700;color:var(--ink);background:var(--card);border:2px solid #2f3a64;border-radius:1.2em;padding:.6em 1.1em;min-width:7em}
-button:active{transform:scale(.96)}
-button.go{background:var(--gold);color:#2a1e14;border-color:var(--gold)}
-button.on{border-color:var(--gold);color:var(--gold)}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;user-select:none;-webkit-user-select:none;overflow:hidden}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5vh;padding:env(safe-area-inset-top) 4vw env(safe-area-inset-bottom)}
+#time{font-size:min(19vw,34vh);font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1}
+.controls{display:flex;gap:3vw;justify-content:center;flex-wrap:wrap}
+button{font:inherit;font-size:min(2.4vw,3vh);font-weight:500;color:#fff;background:#333;border:0;border-radius:99px;padding:.8em 1.6em;min-width:7.5em}
+button:active{opacity:.7}
+#start{background:#0a3d1e;color:#30d158}#start.run{background:#4a1412;color:#ff453a}
 body.clean .controls{display:none}
-#hint{position:fixed;bottom:calc(1.2vh + env(safe-area-inset-bottom));font-size:min(1.6vw,1.9vh);color:var(--mute);opacity:.7}
-body.clean #hint{opacity:0}
-dialog{background:var(--card);color:var(--ink);border:2px solid var(--gold);border-radius:1em;font-size:2.2vw}
-dialog input{font:inherit;width:4.5em;text-align:center;border-radius:.4em;border:0;padding:.3em}
+dialog{background:#1c1c1e;color:#fff;border:0;border-radius:1em;font-size:min(2.6vw,3.2vh);padding:1.2em}
+dialog input{font:inherit;width:3.2em;text-align:center;border-radius:.4em;border:0;padding:.3em;background:#333;color:#fff}
+dialog .row{display:flex;gap:.6em;align-items:center;justify-content:center;margin-bottom:1em}
 </style></head>
 <body>
 <main>
-  
-  <div id="time" aria-live="off"></div>
-  <div id="sub"></div>
+  <div id="time">00:00:00</div>
   <div class="controls">
-    <div class="row" id="presets"></div>
-    <div class="row">
-      <button id="start" class="go">▶ Start</button>
-      <button id="ff">⏩ Fast-forward to next</button>
-      <button id="reset">Reset</button>
-    </div>
-    <div class="row">
-      <button data-add="-600">−10 min</button><button data-add="-60">−1 min</button>
-      <button data-add="60">+1 min</button><button data-add="600">+10 min</button>
-      <button id="set">Set time…</button>
-    </div>
-    <div class="row"><button id="secs" class="on">Seconds: on</button><button id="clean">Hide buttons</button></div>
+    <button id="reset">Reset</button>
+    <button id="set">Set time</button>
+    <button id="hide">Hide buttons</button>
+    <button id="start">Start</button>
   </div>
 </main>
-<div id="hint">Tap the time to start or pause · tap twice anywhere to show or hide the buttons</div>
-<dialog id="dlg"><form method="dialog">Set time&nbsp; <input id="hh" type="number" min="0" max="99" inputmode="numeric"> h <input id="mm" type="number" min="0" max="59" inputmode="numeric"> m
-  &nbsp;<button value="ok" class="go">Set</button></form></dialog>
+<dialog id="dlg"><form method="dialog">
+  <div class="row"><input id="hh" type="number" min="0" max="99" inputmode="numeric">:<input id="mm" type="number" min="0" max="59" inputmode="numeric">:<input id="ss" type="number" min="0" max="59" inputmode="numeric"></div>
+  <div class="row"><button value="cancel">Cancel</button><button value="ok" id="ok">Set</button></div>
+</form></dialog>
 <script>
-/* Real moments from the build (measured from the first message, 01:34 on Dec 2). */
-const P=[['Start',0,'First message'],['Demo 1',14*60,'15 minutes: the first playable version'],['Demo 2',108*60,'Hour 2: penguins, missions and a wardrobe'],
-  ['Demo 3',181*60,'Hour 3: City Center and real sound effects'],['Demo 4',201*60,'Going 3D'],['Demo 5',243*60,'Hour 4: snow, lighting and depth'],['Demo 6',370*60,'Hour 6: real 3D models']];
-let t=0,run=false,last=0,ff=null,secs=true,cur=-1;const $=id=>document.getElementById(id);
-function fmt(s){s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;
-  return `${h}<span class="u">h</span>${String(m).padStart(2,'0')}<span class="u">m</span>`+(secs?`${String(x).padStart(2,'0')}<span class="u">s</span>`:'')}
-function draw(){$('time').innerHTML=fmt(t);$('start').textContent=run?'⏸ Pause':'▶ Start';
-  document.querySelectorAll('#presets button').forEach((b,i)=>b.classList.toggle('on',i===cur))}
-function pick(i){cur=i;ff=null;t=P[i][1];$('sub').textContent=P[i][2];draw()}
-P.forEach(([n],i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>pick(i);$('presets').appendChild(b)});
-function loop(now){const dt=last?(now-last)/1000:0;last=now;
-  if(ff){const k=Math.min(1,(now-ff.t0)/ff.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;t=ff.a+(ff.b-ff.a)*e;if(k>=1){t=ff.b;cur=ff.i;$('sub').textContent=P[ff.i][2];ff=null}draw()}
-  else if(run){t+=dt;draw()}
-  requestAnimationFrame(loop)}
+let t=0,run=false,last=0;const $=id=>document.getElementById(id),p=n=>String(n).padStart(2,'0');
+function draw(){const s=Math.floor(t);$('time').textContent=`${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}`;
+  $('start').textContent=run?'Stop':'Start';$('start').classList.toggle('run',run)}
+function loop(now){if(run&&last)t+=(now-last)/1000;last=now;draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-$('start').onclick=()=>{run=!run;ff=null;draw()};
-$('time').onclick=()=>{run=!run;ff=null;draw()};
-$('reset').onclick=()=>{run=false;pick(0)};
-/* fast-forward: the clock spins up to the next demo's time in about 2.5 seconds */
-$('ff').onclick=()=>{const i=P.findIndex(p=>p[1]>t+1);if(i<0)return;run=false;ff={a:t,b:P[i][1],i,t0:performance.now(),dur:2500};$('sub').textContent='…'};
-document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{t=Math.max(0,t+ +b.dataset.add);cur=-1;draw()});
-$('secs').onclick=()=>{secs=!secs;$('secs').textContent='Seconds: '+(secs?'on':'off');$('secs').classList.toggle('on',secs);draw()};
-$('set').onclick=()=>{$('hh').value=Math.floor(t/3600);$('mm').value=Math.floor(t/60)%60;$('dlg').showModal()};
-$('dlg').addEventListener('close',()=>{if($('dlg').returnValue==='ok'){t=(+$('hh').value||0)*3600+(+$('mm').value||0)*60;cur=-1;draw()}});
-$('clean').onclick=()=>document.body.classList.add('clean');
-let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<300){document.body.classList.toggle('clean');e.preventDefault()}lt=n},{passive:false});
-document.addEventListener('dblclick',()=>document.body.classList.toggle('clean'));
-/* keep the iPad screen awake while recording */
+$('start').onclick=()=>{run=!run};
+$('reset').onclick=()=>{run=false;t=0};
+$('set').onclick=()=>{const s=Math.floor(t);$('hh').value=Math.floor(s/3600);$('mm').value=Math.floor(s/60)%60;$('ss').value=s%60;$('dlg').showModal()};
+$('dlg').addEventListener('close',()=>{if($('dlg').returnValue==='ok')t=(+$('hh').value||0)*3600+(+$('mm').value||0)*60+(+$('ss').value||0)});
+$('hide').onclick=()=>document.body.classList.add('clean');
+/* double-tap anywhere to show or hide the buttons */
+let lt=0;document.addEventListener('touchend',e=>{if(e.target.closest('dialog'))return;const n=Date.now();if(n-lt<300){document.body.classList.toggle('clean');e.preventDefault()}lt=n},{passive:false});
+document.addEventListener('dblclick',e=>{if(!e.target.closest('dialog'))document.body.classList.toggle('clean')});
+/* keep the screen awake */
 async function wake(){try{if('wakeLock' in navigator)await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});document.addEventListener('click',wake,{once:true});
-pick(0);
 </script></body></html>

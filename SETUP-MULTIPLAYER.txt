@@ -1,8 +1,8 @@
-Kelpwick Cove on Netlify, with free multiplayer through Firebase
+Penny Place on Netlify, with free multiplayer through Firebase
 
 1. Create the Firebase project (free "Spark" plan, no card needed)
    - Go to https://console.firebase.google.com and click "Create a project".
-     Name it (e.g. kelpwick-cove). Google Analytics can be turned off.
+     Name it (e.g. penny-place). Google Analytics can be turned off.
    - Left menu: Build > Authentication > Get started > Sign-in method > Anonymous > Enable > Save.
    - Left menu: Build > Realtime Database > Create Database > pick a location > "Start in locked mode" > Enable.
    - In Realtime Database, open the "Rules" tab, replace everything with the contents of

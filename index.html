@@ -1848,7 +1848,7 @@ function furn3D(f){const k=f.k,F=FURN[k],g=new THREE.Group(),{w}=fdim({...f,o:0}
   case'shower':g.add(box(2,.12,2,'#d9dde6',0,.06,0));g.add(box(2,3.9,.1,'#e9eef6',0,1.95,-1));for(const s of[-1,1])g.add(box(.08,3.9,2,'#cfe6f7',s,1.95,0,{transparent:true,opacity:.25,roughness:.05}));g.add(box(2,3.9,.06,'#cfe6f7',0,1.95,1,{transparent:true,opacity:.18,roughness:.05}));g.add(cyl(.25,.25,.05,'#9aa4b4',0,3.6,-.6));break;
   case'tub':g.add(box(W,1.1,1.6,'#ffffff',0,.55,0,{roughness:.3}));g.add(box(W-.3,.1,1.3,'#bfe3f7',0,1.02,0,{transparent:true,opacity:.8}));for(let i=0;i<10;i++)g.add(sph(.22,'#ffffff',-W/2+.4+i*(W-.8)/9,1.12,Math.sin(i)*.3));g.add(sph(.15,'#ffd068',.6,1.25,.2));break;
   case'vanity':g.add(box(W,1.3,.9,'#f2ecf8',0,.65,0));g.add(box(W+.1,.1,.95,'#f6f3ee',0,1.35,0));g.add(box(1.2,1.4,.06,'#b8d0e6',0,2.3,-.42,{roughness:.05,metalness:.3}));break;
-  case'plush':if(f.v==='peng'){const p=makePeng3D({sp:'adelie',scarf:f.c||'#ff6ad5'});p.scale.setScalar(.35);g.add(p)}else g.add(sph(.35,f.c||'#d9dde6',0,.35,0,1.2,.9,1));break;
+  case'plush':g.add(PL3_plush(f.v,f.c));break;
   case'painting':case'photo':{const t=canvasTex(240,180,()=>{ctx.setTransform(2.5,0,0,2.5,120,175);drawFurn({...f,x:0,y:0,o:0})});g.add(box(W,H,.08,'#c99a4a',0,H/2,.04));const p=mesh(new THREE.PlaneGeometry(W*.92,H*.92),MAT(0xffffff,{map:t}));p.position.set(0,H/2,.09);g.add(p);break}
   case'clock':g.add(cyl(.62,.62,.1,'#6b4a2b',0,.65,.05));g.children[0].rotation.x=Math.PI/2;g.add(cyl(.52,.52,.11,'#fffdf6',0,.65,.06));g.children[1].rotation.x=Math.PI/2;{const d=new Date(),hh=box(.06,.3,.02,'#2a1e14',0,.65,.13),mm=box(.04,.42,.02,'#2a1e14',0,.65,.14);hh.geometry.translate(0,.15,0);mm.geometry.translate(0,.21,0);hh.rotation.z=-((d.getHours()%12)+d.getMinutes()/60)/12*Math.PI*2;mm.rotation.z=-d.getMinutes()/60*Math.PI*2;g.add(hh,mm)}break;
   case'fairy':for(let i=0;i<10;i++){const b=sph(.09,['#ffd068','#ff6ad5','#5fd0b8','#7aa8ff'][i%4],-2.3+i*.5,.4+Math.sin(i/9*Math.PI)*-.3,.1,1,1,1,{emissive:['#ffd068','#ff6ad5','#5fd0b8','#7aa8ff'][i%4],emissiveIntensity:f.on===false?.1:1.4});b.userData.tw=i;g.add(b)}break;
@@ -9940,7 +9940,7 @@ function openClaw(){modal(`<h2>Claw machine</h2><p>5 coins a go. Press <b>Drop</
 /* px (old 2D coords) -> world */
 function CL3_X(px){return(px-280)*.0075}
 function CL3_Y(py){return 3.5-(py-40)/250*1.25}
-function CL3_toy(t){let m;if(t.k==='peng'){m=makePeng3D({sp:'adelie',scarf:t.c,hat:'none'});m.scale.setScalar(.21)}else{m=pet3({k:t.k,c:t.c});outline3(m,.03);m.scale.setScalar(.6)}
+function CL3_toy(t){let m;if(t.k==='peng'){m=makePeng3D({sp:'adelie',scarf:t.c,hat:'none'});m.scale.setScalar(.21)}else{m=PL3_plush(t.k,t.c);m.scale.setScalar(.62)}
   const g=new THREE.Group();g.add(m);g.rotation.y=(Math.random()-.5)*.8;return g}
 function CL3_build(host,toys,getSt,setSt){
   const st3=pop3(host,{h:.52,bg:'#1d1640',fov:38,cam:[0,3.2,7.9],look:[0,2.5,0],hemi:.7,sun:.75});const R=st3.root;
@@ -10396,6 +10396,45 @@ function st2Dig(){const st=ST2();if(st.m5!==6)return;
       if(done){crow.position.y=Math.abs(Math.sin(t*6))*.35;crow.rotation.z=0;if(wing)wing.rotation.x=Math.sin(t*20)*.8}
       else{crow.position.y=0;crow.rotation.z=Math.sin(t*20)*.015*(left/ch.length+.3);if(wing)wing.rotation.x=Math.sin(t*9)*.25}};
     s3.onClose=()=>{L.forEach(([t,f])=>s3.canvas.removeEventListener(t,f));s3.canvas.style.cursor=''}})}
+
+/* ================= v80: real plush toys (seal, fox, crab) for the cabin and the claw machine =================
+   PL3_plush(kind,colour) -> Group about .75 tall, sitting on y=0, facing +z. Soft matte "fabric" look with ink outlines. */
+function PL3_m(c){return MAT(c,{roughness:1})}
+function PL3_eyes(g,x,y,z,r){for(const s of[-1,1]){const e=sph(r,'#141820',s*x,y,z);g.add(e);const h=sph(r*.35,'#ffffff',s*x+r*.3,y+r*.35,z+r*.75);g.add(h)}}
+function PL3_cheeks(g,x,y,z,r){for(const s of[-1,1])g.add(sph(r,'#ff9fb0',s*x,y,z,1,.6,.4))}
+function PL3_seal(c){const g=new THREE.Group(),C=c||'#d9dde6',M=PL3_m(C);
+  const body=mesh(new THREE.SphereGeometry(.34,22,16),M);body.scale.set(1,.82,1.45);body.position.set(0,.28,-.12);g.add(body);
+  const belly=sph(.27,'#f4f6fa',0,.24,.1,1,.7,1.2,{roughness:1});g.add(belly);
+  const head=mesh(new THREE.SphereGeometry(.27,22,16),M);head.position.set(0,.58,.22);g.add(head);
+  g.add(sph(.12,'#f4f6fa',0,.5,.43,1.25,.8,.7,{roughness:1}));g.add(sph(.045,'#2a2a34',0,.55,.5,1.3,.9,1));
+  for(const s of[-1,1])for(let i=0;i<3;i++){const w=cyl(.006,.006,.16,'#2a2a34',s*.12,.5-i*.025,.49);w.rotation.z=Math.PI/2+s*(i-1)*.18;g.add(w)}
+  PL3_eyes(g,.1,.66,.43,.045);PL3_cheeks(g,.17,.55,.4,.045);
+  for(const s of[-1,1]){const f=sph(.13,M,s*.3,.12,.12,.55,.25,1.1);f.rotation.y=s*.5;f.rotation.z=s*.35;g.add(f)}
+  for(const s of[-1,1]){const t=sph(.13,M,s*.1,.07,-.6,.5,.25,1.2);t.rotation.y=s*.7;g.add(t)}
+  outline3(g,.02);return g}
+function PL3_fox(c){const g=new THREE.Group(),C=c||'#e8823a',M=PL3_m(C),W='#fff6ee';
+  const body=mesh(new THREE.SphereGeometry(.26,22,16),M);body.scale.set(1,1.1,.95);body.position.set(0,.27,0);g.add(body);
+  g.add(sph(.18,W,0,.25,.12,1,1.15,.8,{roughness:1}));
+  const head=mesh(new THREE.SphereGeometry(.24,22,16),M);head.position.set(0,.6,.04);head.scale.set(1.12,.95,1);g.add(head);
+  const snout=sph(.11,W,0,.54,.27,1,.8,1.3,{roughness:1});g.add(snout);g.add(sph(.045,'#141820',0,.56,.41));
+  for(const s of[-1,1]){const cheek=sph(.1,W,s*.13,.52,.2,1,.8,.8,{roughness:1});g.add(cheek)}
+  for(const s of[-1,1]){const e=cone(.1,.24,C,s*.15,.86,0);e.rotation.z=-s*.25;g.add(e);const ei=cone(.055,.15,'#2a1e14',s*.15,.84,.04);ei.rotation.z=-s*.25;g.add(ei)}
+  PL3_eyes(g,.1,.66,.26,.045);PL3_cheeks(g,.19,.56,.24,.04);
+  for(const s of[-1,1]){g.add(sph(.08,'#3a2a20',s*.12,.06,.12,1,.7,1.3,{roughness:1}));g.add(sph(.065,C,s*.2,.3,.12,.8,1.3,.8,{roughness:1}))}
+  const tail=new THREE.Group();tail.position.set(.12,.14,-.22);const t1=sph(.13,M,0,0,0,1,1,2);t1.rotation.y=.9;tail.add(t1);const t2=sph(.09,W,.17,.02,.12,1,1,1.3);t2.rotation.y=.9;tail.add(t2);tail.rotation.z=.25;g.add(tail);
+  outline3(g,.02);return g}
+function PL3_crab(c){const g=new THREE.Group(),C=c||'#e86a3a',M=PL3_m(C);
+  const body=mesh(new THREE.SphereGeometry(.3,22,16),M);body.scale.set(1.35,.72,1);body.position.set(0,.3,0);g.add(body);
+  g.add(sph(.2,'#ffd2b8',0,.24,.16,1.4,.6,.7,{roughness:1}));
+  for(const s of[-1,1]){const st=cyl(.03,.03,.2,C,s*.12,.56,.08);g.add(st);const e=sph(.075,'#ffffff',s*.12,.68,.1);g.add(e);g.add(sph(.042,'#141820',s*.12,.69,.16))}
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(.06,.012,6,12,Math.PI),MAT('#141820'));smile.rotation.z=Math.PI;smile.position.set(0,.36,.29);g.add(smile);PL3_cheeks(g,.18,.36,.25,.04);
+  for(const s of[-1,1]){const arm=cyl(.04,.04,.22,C,s*.42,.33,.12);arm.rotation.z=s*1.1;g.add(arm);
+    const cl=new THREE.Group();cl.position.set(s*.55,.47,.16);cl.add(sph(.12,M,0,0,0,1,1.1,.8));const p1=cone(.05,.16,C,s*.02,.15,0);p1.rotation.z=-s*.3;cl.add(p1);const p2=cone(.045,.13,C,s*.09,.12,0);p2.rotation.z=-s*.9;cl.add(p2);g.add(cl)}
+  for(const s of[-1,1])for(let i=0;i<3;i++){const l=cyl(.025,.02,.24,C,s*(.38+i*.02),.13,-.12+i*.1);l.rotation.z=s*.9;g.add(l)}
+  outline3(g,.02);return g}
+function PL3_plush(k,c){try{if(k==='seal')return PL3_seal(c);if(k==='fox')return PL3_fox(c);if(k==='crab')return PL3_crab(c);
+    if(k==='peng'){const p=makePeng3D({sp:'adelie',scarf:c||'#ff6ad5',hat:'none'});p.scale.setScalar(.35);const g=new THREE.Group();g.add(p);return g}}catch(e){console.warn('plush 3D',k,e)}
+  return pet3({k,c})}
 
 function fit(){const bar=$('bar'),avH=window.innerHeight-bar.offsetHeight-48,avW=document.body.clientWidth-32;
   const w=Math.max(260,Math.min(avW,avH*1.6));$('wrap').style.width=w+'px';bar.style.width=w+'px';if(window.innerWidth>700)$('wrap').style.fontSize=clamp(w/68,11,16)+'px'}

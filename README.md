@@ -4,6 +4,7 @@ A cosy, original penguin island MMO that runs in the browser: explore the island
 
 ## Guides
 - [New player roadmap](docs/PLAYER-ROADMAP.md): the best order to learn the game
+- [Reel script](docs/REEL-SCRIPT.md): the six build-stage demos, explained
 - [How it was built](docs/HOW-I-BUILT-IT.md): the tech stack, the 2D → 3D stages and reel notes
 
 Live: https://penny-place.netlify.app

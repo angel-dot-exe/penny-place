@@ -14,7 +14,7 @@ main{min-height:100%;display:flex;flex-direction:column;align-items:center;justi
 .controls{display:flex;gap:3vw;justify-content:center;flex-wrap:wrap}
 button{font:inherit;font-size:min(2.4vw,3vh);font-weight:500;color:#fff;background:#333;border:0;border-radius:99px;padding:.8em 1.6em;min-width:7.5em}
 button:active{opacity:.7}
-#start{background:#0a3d1e;color:#30d158}#start.run{background:#4a2a00;color:#ff9f0a}
+#start{background:#0a3d1e;color:#30d158}#pause{background:#4a2a00;color:#ff9f0a}#stop{background:#4a1412;color:#ff453a}button:disabled{opacity:.35}
 body.clean .controls{display:none}
 dialog{background:#1c1c1e;color:#fff;border:0;border-radius:1em;font-size:min(2.6vw,3.2vh);padding:1.2em}
 dialog input{font:inherit;width:3.2em;text-align:center;border-radius:.4em;border:0;padding:.3em;background:#333;color:#fff}
@@ -24,10 +24,9 @@ dialog .row{display:flex;gap:.6em;align-items:center;justify-content:center;marg
 <main>
   <div id="time">06:00:00</div>
   <div class="controls">
-    <button id="reset">Reset</button>
-    <button id="set">Set time</button>
-    <button id="hide">Hide buttons</button>
     <button id="start">Start</button>
+    <button id="pause">Pause</button>
+    <button id="stop">Stop</button>
   </div>
 </main>
 <dialog id="dlg"><form method="dialog">
@@ -38,14 +37,16 @@ dialog .row{display:flex;gap:.6em;align-items:center;justify-content:center;marg
 /* Countdown: starts at 6 hours. Set any time, Start counts down, it stops at 00:00:00 and the numbers flash red. */
 let full=6*3600,t=full,run=false,last=0;const $=id=>document.getElementById(id),p=n=>String(n).padStart(2,'0');
 function draw(){const s=Math.ceil(Math.max(0,t)-1e-6);$('time').textContent=`${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}`;
-  $('time').classList.toggle('low',t>0&&t<=10);$('start').textContent=run?'Pause':(t<full&&t>0?'Resume':'Start');$('start').classList.toggle('run',run)}
+  $('time').classList.toggle('low',t>0&&t<=10);$('start').disabled=run||t<=0;$('pause').disabled=!run}
 function loop(now){if(run&&last){t-=(now-last)/1000;if(t<=0){t=0;run=false;$('time').classList.remove('done');void $('time').offsetWidth;$('time').classList.add('done')}}last=now;draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-$('start').onclick=()=>{if(t<=0)return;$('time').classList.remove('done');run=!run};
-$('reset').onclick=()=>{run=false;t=full;$('time').classList.remove('done')};
-$('set').onclick=()=>{run=false;const s=Math.ceil(t);$('hh').value=Math.floor(s/3600);$('mm').value=Math.floor(s/60)%60;$('ss').value=s%60;$('dlg').showModal()};
-$('dlg').addEventListener('close',()=>{if($('dlg').returnValue==='ok'){t=(+$('hh').value||0)*3600+(+$('mm').value||0)*60+(+$('ss').value||0);$('time').classList.remove('done')}});
-$('hide').onclick=()=>document.body.classList.add('clean');
+$('start').onclick=()=>{if(t<=0)return;$('time').classList.remove('done');run=true};
+$('pause').onclick=()=>{run=false};
+/* Stop: stops and goes back to the starting time */
+$('stop').onclick=()=>{run=false;t=full;$('time').classList.remove('done')};
+/* tap the numbers to set the time (no button on camera) */
+$('time').onclick=()=>{run=false;const s=Math.ceil(t);$('hh').value=Math.floor(s/3600);$('mm').value=Math.floor(s/60)%60;$('ss').value=s%60;$('dlg').showModal()};
+$('dlg').addEventListener('close',()=>{if($('dlg').returnValue==='ok'){t=(+$('hh').value||0)*3600+(+$('mm').value||0)*60+(+$('ss').value||0);full=t;$('time').classList.remove('done')}});
 /* double-tap anywhere to show or hide the buttons */
 let lt=0;document.addEventListener('touchend',e=>{if(e.target.closest('dialog'))return;const n=Date.now();if(n-lt<300){document.body.classList.toggle('clean');e.preventDefault()}lt=n},{passive:false});
 document.addEventListener('dblclick',e=>{if(!e.target.closest('dialog'))document.body.classList.toggle('clean')});
